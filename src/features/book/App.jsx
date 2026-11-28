@@ -522,6 +522,32 @@ export default function App() {
 
   useEffect(() => {
     if (!focusMode) return;
+    const root = document.documentElement;
+    const viewport = window.visualViewport;
+    const syncVisualViewport = () => {
+      const height = viewport?.height || window.innerHeight;
+      const top = viewport?.offsetTop || 0;
+      const keyboardOpen = Boolean(viewport && window.innerHeight - height > 120);
+      root.classList.toggle('writer-keyboard-open', keyboardOpen);
+      root.style.setProperty('--writer-visual-height', `${Math.round(height)}px`);
+      root.style.setProperty('--writer-visual-top', `${Math.round(top)}px`);
+    };
+    syncVisualViewport();
+    viewport?.addEventListener('resize', syncVisualViewport);
+    viewport?.addEventListener('scroll', syncVisualViewport);
+    window.addEventListener('resize', syncVisualViewport, { passive: true });
+    return () => {
+      viewport?.removeEventListener('resize', syncVisualViewport);
+      viewport?.removeEventListener('scroll', syncVisualViewport);
+      window.removeEventListener('resize', syncVisualViewport);
+      root.classList.remove('writer-keyboard-open');
+      root.style.removeProperty('--writer-visual-height');
+      root.style.removeProperty('--writer-visual-top');
+    };
+  }, [focusMode]);
+
+  useEffect(() => {
+    if (!focusMode) return;
     const onKeyDown = event => {
       if (event.key === 'Escape') exitWritingStudio();
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {

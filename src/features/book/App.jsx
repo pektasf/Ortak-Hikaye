@@ -688,6 +688,7 @@ export default function App() {
   }
 
   function captureSentenceSelection() {
+    try {
     const selection = window.getSelection();
     if (!selection || selection.isCollapsed || !selection.rangeCount) {
       if (view === 'reader') setReaderSelectedSentence(null);
@@ -742,6 +743,12 @@ export default function App() {
     };
     if (inReader) setReaderSelectedSentence(payload);
     else setSelectedSentence(payload);
+    } catch (error) {
+      // Mobile Safari may invalidate a live Selection while the virtual keyboard or editable DOM changes.
+      console.warn('Cümle seçimi okunamadı:', error);
+      if (view === 'reader') setReaderSelectedSentence(null);
+      else setSelectedSentence(null);
+    }
   }
 
   async function addSentenceHighlight() {
@@ -1368,6 +1375,7 @@ export default function App() {
                         <small>{selectedWriterBlockIndex>=0 && editorBlocks[selectedWriterBlockIndex] ? (editorBlocks[selectedWriterBlockIndex].author_id===userId ? 'Kendi paragrafın seçili' : (editorBlocks[selectedWriterBlockIndex].author_name||'Başka bir yazar')+' · Korunuyor') : 'İşlem yapmak için bir paragraf seç'}</small>
                       </div>
                       <div
+                         key={activeChapterId + ':' + editorBlocks.map(block => [block.id || '', block.author_id || '', block.content || ''].join('|')).join('||') + ':' + sentenceHighlights.map(item => item.id).join(',')}
                          className="writer-rich-canvas"
                         contentEditable={Boolean(writingLock?.acquired)}
                         suppressContentEditableWarning
@@ -1376,7 +1384,7 @@ export default function App() {
                         aria-multiline="true"
                         data-placeholder="Hikâyenin ilk cümlesini yaz…"
                         style={{fontFamily:writingFont==='sans'?'Arial, sans-serif':writingFont==='typewriter'?'Courier New, monospace':"'Literata', 'EB Garamond', Georgia, serif",fontSize:writingSize+'px',lineHeight:writingLineHeight}}
-                        onInput={e=>{const nodes=readWriterCanvasBlocks(e.currentTarget,userId,editorBlocks);setEditorBlocks(nodes);setEditorContent(nodes.map(block=>block.content).join('\n\n'));setEditorDirty(true);}}
+                        onInput={e=>{const nodes=readWriterCanvasBlocks(e.currentTarget,userId,editorBlocks);setEditorContent(nodes.map(block=>block.content).join('\n\n'));setEditorDirty(true);}}
                         onClick={e=>{const p=e.target.closest('p');if(p&&e.currentTarget.contains(p)){const paragraphs=Array.from(e.currentTarget.querySelectorAll(':scope > p'));setSelectedWriterBlockIndex(paragraphs.indexOf(p));}}}
                          onPaste={e=>{e.preventDefault();const plainText=normalizeWriterPaste(e.clipboardData?.getData('text/plain')||'');if(plainText)document.execCommand('insertText',false,plainText);}}
                         onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();e.currentTarget.closest('form')?.requestSubmit();}}}

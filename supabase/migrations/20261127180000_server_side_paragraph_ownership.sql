@@ -1,5 +1,6 @@
 -- Server-side paragraph ownership guard for the collaborative chapter save RPC.
 -- No existing rows are backfilled, rewritten or deleted by this migration.
+-- The existing BEFORE UPDATE trigger continues to capture chapter revisions.
 create or replace function public.save_chapter_blocks(p_chapter_id uuid,p_title text,p_status text,p_blocks jsonb)
 returns public.chapters language plpgsql security definer set search_path=public,private as $$
 declare
@@ -42,13 +43,13 @@ begin
    v_position:=v_position+1;
  end loop;
  v_words:=case when btrim(v_content)='' then 0 else cardinality(regexp_split_to_array(btrim(v_content),'\s+')) end;
- if v_words>v_chapter.target_words then raise exception 'Bölüm kelime sınırı aşıldı. Hedef: % kelime.',v_chapter.target_words; end if;
+ if v_chapter.target_words>0 and v_words>v_chapter.target_words then raise exception 'Bölüm kelime sınırı aşıldı. Hedef: % kelime.',v_chapter.target_words; end if;
  select * into v_story from public.stories where id=v_chapter.story_id;
  select * into v_book from public.books where id=v_story.book_id;
  select coalesce(sum(case when c.id=p_chapter_id then v_words else cardinality(regexp_split_to_array(nullif(btrim(c.content),''),'\s+')) end),0) into v_total_story from public.chapters c where c.story_id=v_story.id;
- if v_total_story>v_story.target_words then raise exception 'Hikâye kelime sınırı aşıldı. Hedef: % kelime.',v_story.target_words; end if;
+ if v_story.target_words>0 and v_total_story>v_story.target_words then raise exception 'Hikâye kelime sınırı aşıldı. Hedef: % kelime.',v_story.target_words; end if;
  select coalesce(sum(case when c.id=p_chapter_id then v_words else cardinality(regexp_split_to_array(nullif(btrim(c.content),''),'\s+')) end),0) into v_total_book from public.chapters c join public.stories s on s.id=c.story_id where s.book_id=v_book.id;
- if v_total_book>v_book.target_words+v_book.extension_words then raise exception 'Kitap kelime sınırı aşıldı. İzin verilen toplam: % kelime.',v_book.target_words+v_book.extension_words; end if;
+ if v_book.target_words>0 and v_total_book>v_book.target_words+v_book.extension_words then raise exception 'Kitap kelime sınırı aşıldı. İzin verilen toplam: % kelime.',v_book.target_words+v_book.extension_words; end if;
 
  update public.chapters set title=btrim(p_title),content=v_content,status=p_status,updated_at=now() where id=p_chapter_id returning * into v_chapter;
  update public.chapter_blocks set position=position+10000 where chapter_id=p_chapter_id;

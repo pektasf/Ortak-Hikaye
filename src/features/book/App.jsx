@@ -161,6 +161,8 @@ export default function App() {
   const [loadingChapterContent, setLoadingChapterContent] = useState(false);
   const [lockNotice, setLockNotice] = useState('');
   const [view, setView] = useState(() => { try { const saved = window.localStorage.getItem('ortak_roman_view'); return ['home','workspace','reader','discover','profile'].includes(saved) ? saved : 'home'; } catch { return 'home'; } });
+  const [navOpen, setNavOpen] = useState(false);
+  useEffect(() => { setNavOpen(false); }, [view]);
   const [writingFont, setWritingFont] = useState('serif');
   const [writingSize, setWritingSize] = useState('20');
   const [writingLineHeight, setWritingLineHeight] = useState('1.9');
@@ -1156,8 +1158,24 @@ export default function App() {
 
   return <div className="app-shell">
     <header className="topbar">
-      <a className="brand" href={window.location.pathname}>✦ ORTAK <b>ROMAN</b></a>
-      {session ? <div className="account"><button className="text-button" onClick={()=>setView('home')}>Ana sayfa</button><button className="text-button" onClick={()=>setView('discover')}>Yazarları keşfet</button><button className="button light profile-nav-button" disabled={profileBusy} onClick={() => openProfile()}>{profileBusy ? 'Açılıyor…' : 'Profilim'}</button><button className="button light" onClick={() => supabase.auth.signOut()}>Çıkış</button></div> : <span className="eyebrow">DAVETLİ YAZARLAR</span>}
+      <a className="brand" href={window.location.pathname} aria-label="Ortak Roman ana sayfa"><span className="brand-mark" aria-hidden="true">✦</span> ORTAK <b>ROMAN</b></a>
+      {session ? <>
+        <button type="button" className={'nav-menu-toggle' + (navOpen ? ' is-open' : '')} aria-label={navOpen ? 'Menüyü kapat' : 'Menüyü aç'} aria-expanded={navOpen} aria-controls="app-primary-nav" onClick={() => setNavOpen(value => !value)}>
+          <span aria-hidden="true">{navOpen ? '×' : '☰'}</span><small>{navOpen ? 'Kapat' : 'Menü'}</small>
+        </button>
+        <nav id="app-primary-nav" className={'app-navigation' + (navOpen ? ' is-open' : '')} aria-label="Ana navigasyon">
+          <div className="nav-links">
+            <button type="button" className={'nav-link' + (view === 'home' ? ' active' : '')} aria-current={view === 'home' ? 'page' : undefined} onClick={() => setView('home')}><span aria-hidden="true">⌂</span> Ana sayfa</button>
+            <button type="button" className={'nav-link' + (view === 'workspace' ? ' active' : '')} aria-current={view === 'workspace' ? 'page' : undefined} onClick={() => setView('workspace')}><span aria-hidden="true">▤</span> Çalışma alanı</button>
+            <button type="button" className={'nav-link' + (view === 'reader' ? ' active' : '')} aria-current={view === 'reader' ? 'page' : undefined} onClick={() => setView('reader')}><span aria-hidden="true">◫</span> Kitaplığı oku</button>
+            <button type="button" className={'nav-link' + (view === 'discover' ? ' active' : '')} aria-current={view === 'discover' ? 'page' : undefined} onClick={() => setView('discover')}><span aria-hidden="true">⌕</span> Yazarları keşfet</button>
+          </div>
+          <div className="nav-account">
+            <button type="button" className={'nav-link nav-profile' + (view === 'profile' ? ' active' : '')} aria-current={view === 'profile' ? 'page' : undefined} disabled={profileBusy} onClick={() => openProfile()}><span aria-hidden="true">◉</span> {profileBusy ? 'Açılıyor…' : 'Profilim'}</button>
+            <button type="button" className="nav-signout" onClick={() => supabase.auth.signOut()}><span aria-hidden="true">↗</span> Çıkış yap</button>
+          </div>
+        </nav>
+      </> : <span className="eyebrow">DAVETLİ YAZARLAR</span>}
     </header>    <main className={session ? 'content workspace-content' : 'content login-content'}>
       {!session ? <div className="login-layout">
         <section className="login-hero">

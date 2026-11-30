@@ -204,7 +204,13 @@ export default function App() {
   const [focusMode, setFocusMode] = useState(false);
   const [writingWidth, setWritingWidth] = useState('notebook');
   const [profile, setProfile] = useState(null);
-  const [profileForm, setProfileForm] = useState({ display_name: '', bio: '' });
+  const [profileForm, setProfileForm] = useState({ display_name: '', bio: '', avatar_url: null, cover_url: null, social_links: {} });
+  const [profileAvatarFile, setProfileAvatarFile] = useState(null);
+  const [profileCoverFile, setProfileCoverFile] = useState(null);
+  const [authorPosts, setAuthorPosts] = useState([]);
+  const [feedPosts, setFeedPosts] = useState([]);
+  const [postContent, setPostContent] = useState('');
+  const [postBusy, setPostBusy] = useState(false);
   const [profileBusy, setProfileBusy] = useState(false);
   const [discoverAuthors, setDiscoverAuthors] = useState([]);
   const [authorQuery, setAuthorQuery] = useState('');
@@ -216,10 +222,11 @@ export default function App() {
   const [writingPresenceReady, setWritingPresenceReady] = useState(false);
   const [loadingChapterContent, setLoadingChapterContent] = useState(false);
   const [lockNotice, setLockNotice] = useState('');
-  const [view, setView] = useState(() => { try { const saved = window.localStorage.getItem('ortak_roman_view'); return ['home','workspace','reader','discover','profile'].includes(saved) ? saved : 'home'; } catch { return 'home'; } });
+  const [view, setView] = useState(() => { try { const saved = window.localStorage.getItem('ortak_roman_view'); return ['home','workspace','reader','discover','profile','feed'].includes(saved) ? saved : 'home'; } catch { return 'home'; } });
   const [navOpen, setNavOpen] = useState(false);
   const [theme, setTheme] = useState(() => { try { return window.localStorage.getItem('ortak_roman_theme') === 'dark' ? 'dark' : 'light'; } catch { return 'light'; } });
   useEffect(() => { setNavOpen(false); }, [view]);
+  useEffect(() => { if (view === 'feed' && session?.user?.id) loadAuthorPosts(null); }, [view, session?.user?.id]);
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     document.documentElement.classList.toggle('dark', theme === 'dark');
@@ -1006,12 +1013,22 @@ export default function App() {
     }
     if (editorDirty && !window.confirm('Kaydedilmemiş bölüm değişikliklerin var. Profil sayfasına geçmek istiyor musun?')) return;
     setProfileBusy(true);
-    const { data, error } = await supabase.rpc('get_author_profile', { p_user_id: profileUserId });
+    const [{ data, error }, { data: posts, error: postsError }] = await Promise.all([
+      supabase.rpc('get_author_profile', { p_user_id: profileUserId }),
+      supabase.rpc('get_author_feed', { p_author_id: profileUserId, p_limit: 40 })
+    ]);
     if (error) setNotice('Profil yüklenemedi: ' + error.message);
     else {
       setProfile(data);
       setPublicProfileId(profileUserId);
-      setProfileForm({ display_name: data.display_name || '', bio: data.bio || '' });
+      setProfileForm({
+        display_name: data.display_name || '', bio: data.bio || '',
+        avatar_url: data.avatar_url || null, cover_url: data.cover_url || null,
+        social_links: data.social_links || {}
+      });
+      setProfileAvatarFile(null); setProfileCoverFile(null);
+      setAuthorPosts(posts || []);
+      if (postsError) setNotice('Profil paylaşımları yüklenemedi: ' + postsError.message);
       setView('profile');
     }
     setProfileBusy(false);
@@ -1035,19 +1052,96 @@ export default function App() {
     }
   }
 
+  async function loadAuthorPosts(authorId = null) {
+    const { data, error } = await supabase.rpc('get_author_feed', { p_author_id: authorId, p_limit: 60 });
+    if (error) { setNotice('Akış yüklenemedi: ' + error.message); return []; }
+    if (authorId) setAuthorPosts(data || []); else setFeedPosts(data || []);
+    return data || [];
+  }
+
   async function saveProfile(event) {
     event.preventDefault();
     setProfileBusy(true);
-    const { data, error } = await supabase.rpc('update_author_profile', {
-      p_display_name: profileForm.display_name.trim(), p_bio: profileForm.bio
-    });
-    if (error) setNotice('Profil kaydedilemedi: ' + error.message);
-    else {
+    let avatarUrl = profileForm.avatar_url || null;
+    let coverUrl = profileForm.cover_url || null;
+    async function uploadImage(file, kind) {
+      if (!file) return null;
+      if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+        throw new Error('Görseller JPG, PNG veya WebP olmalı ve 5 MB boyutunu aşmamalı.');
+      }
+      const extension = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
+      const path = userId + '/' + kind + '-' + Date.now() + '.' + extension;
+      const { error: uploadError } = await supabase.storage.from('author-media').upload(path, file, { upsert: true, contentType: file.type });
+      if (uploadError) throw uploadError;
+      return supabase.storage.from('author-media').getPublicUrl(path).data.publicUrl;
+    }
+    try {
+      if (profileAvatarFile) avatarUrl = await uploadImage(profileAvatarFile, 'avatar');
+      if (profileCoverFile) coverUrl = await uploadImage(profileCoverFile, 'cover');
+      const links = {};
+      for (const [key, rawValue] of Object.entries(profileForm.social_links || {})) {
+        const value = String(rawValue || '').trim();
+        if (!value) continue;
+        let normalized = value;
+        if (!/^https?:/i.test(value)) {
+          const handle = value.replace(/^@/, '');
+          const roots = { instagram: 'https://www.instagram.com/', x: 'https://x.com/', tiktok: 'https://www.tiktok.com/@', youtube: 'https://www.youtube.com/@' };
+          normalized = key === 'website' ? 'https://' + value : (roots[key] || 'https://') + handle;
+        }
+        const parsed = new URL(normalized);
+        if (!['http:','https:'].includes(parsed.protocol) || !parsed.hostname) throw new Error('Sosyal medya bağlantılarından biri geçerli değil.');
+        links[key] = parsed.href;
+      }
+      const { data, error } = await supabase.rpc('update_author_profile', {
+        p_display_name: profileForm.display_name.trim(), p_bio: profileForm.bio,
+        p_avatar_url: avatarUrl, p_cover_url: coverUrl, p_social_links: links
+      });
+      if (error) throw error;
       setProfile(current => ({ ...current, ...data }));
+      setProfileForm(current => ({ ...current, avatar_url: data.avatar_url, cover_url: data.cover_url, social_links: data.social_links || {} }));
+      setProfileAvatarFile(null); setProfileCoverFile(null);
       setName(data.display_name);
       setNotice('Profilin güncellendi.');
+    } catch (error) {
+      setNotice('Profil kaydedilemedi: ' + (error?.message || 'Beklenmeyen hata'));
+    } finally { setProfileBusy(false); }
+  }
+
+  async function createAuthorPost(event) {
+    event.preventDefault();
+    const body = postContent.trim();
+    if (!body || body.length > 2000) return;
+    setPostBusy(true);
+    const { error } = await supabase.from('author_posts').insert({ author_id: userId, body });
+    if (error) setNotice('Paylaşım yapılamadı: ' + error.message);
+    else {
+      setPostContent('');
+      await loadAuthorPosts(publicProfileId === userId ? userId : null);
+      await loadAuthorPosts(null);
+      setNotice('Paylaşımın akışta yayımlandı.');
     }
-    setProfileBusy(false);
+    setPostBusy(false);
+  }
+
+  async function togglePostLike(post) {
+    const result = post.is_liked
+      ? await supabase.from('author_post_likes').delete().eq('post_id', post.id).eq('user_id', userId)
+      : await supabase.from('author_post_likes').insert({ post_id: post.id, user_id: userId });
+    if (result.error) setNotice('Beğeni kaydedilemedi: ' + result.error.message);
+    else {
+      if (view === 'feed') await loadAuthorPosts(null);
+      if (view === 'profile') await loadAuthorPosts(publicProfileId);
+    }
+  }
+
+  async function deleteAuthorPost(postId) {
+    if (!window.confirm('Bu paylaşımı silmek istiyor musun?')) return;
+    const { error } = await supabase.from('author_posts').delete().eq('id', postId).eq('author_id', userId);
+    if (error) setNotice('Paylaşım silinemedi: ' + error.message);
+    else {
+      await loadAuthorPosts(null);
+      if (publicProfileId) await loadAuthorPosts(publicProfileId);
+    }
   }
 
   async function deleteStory() {
@@ -1404,6 +1498,7 @@ export default function App() {
             <button type="button" className={'nav-link' + (view === 'home' ? ' active' : '')} aria-current={view === 'home' ? 'page' : undefined} onClick={() => setView('home')}><span aria-hidden="true">⌂</span> Ana sayfa</button>
             <button type="button" className={'nav-link' + (view === 'workspace' ? ' active' : '')} aria-current={view === 'workspace' ? 'page' : undefined} onClick={() => setView('workspace')}><span aria-hidden="true">▤</span> Çalışma alanı</button>
             <button type="button" className={'nav-link' + (view === 'reader' ? ' active' : '')} aria-current={view === 'reader' ? 'page' : undefined} onClick={() => setView('reader')}><span aria-hidden="true">◫</span> Kitaplığı oku</button>
+            <button type="button" className={'nav-link' + (view === 'feed' ? ' active' : '')} aria-current={view === 'feed' ? 'page' : undefined} onClick={() => setView('feed')}><span aria-hidden="true">▤</span> Akış</button>
             <button type="button" className={'nav-link' + (view === 'discover' ? ' active' : '')} aria-current={view === 'discover' ? 'page' : undefined} onClick={() => setView('discover')}><span aria-hidden="true">⌕</span> Yazarları keşfet</button>
           </div>
           <div className="nav-account">
@@ -1460,10 +1555,13 @@ export default function App() {
             <p>Katkı istatistikleri ve biyografi bilgileri yükleniyor.</p>
           </div> : <>
           <header className="profile-hero-card">
+            <div className="profile-cover-art" style={profile?.cover_url ? {backgroundImage: 'linear-gradient(180deg,rgba(28,22,18,.04),rgba(28,22,18,.32)),url("' + profile.cover_url + '")'} : undefined}>
+              {!profile?.cover_url && <span>HER YAZARIN BİR DÜNYASI VAR</span>}
+            </div>
             <div className="profile-hero-top">
               <div className="profile-avatar-wrap">
-                <div className="profile-avatar" aria-hidden="true">{(profile?.display_name || 'Y').slice(0,1).toLocaleUpperCase('tr-TR')}</div>
-                <span className="profile-seal" title="Doğrulanmış Atölye Yazarı">✦</span>
+                {profile?.avatar_url ? <img className="profile-avatar profile-avatar-image" src={profile.avatar_url} alt={profile?.display_name + ' profil fotoğrafı'} /> : <div className="profile-avatar" aria-hidden="true">{(profile?.display_name || 'Y').slice(0,1).toLocaleUpperCase('tr-TR')}</div>}
+                <span className="profile-seal" title="Atölye Yazarı">✦</span>
               </div>
               <div className="profile-identity">
                 <div className="profile-badges">
@@ -1479,6 +1577,9 @@ export default function App() {
                   <i aria-hidden="true"/>
                   <span><b>{profile?.following_count ?? 0}</b> takip</span>
                 </div>
+                {Object.entries(profile?.social_links || {}).filter(([,url]) => ((url || '').toLowerCase().startsWith('https://') || (url || '').toLowerCase().startsWith('http://'))).length > 0 && <div className="profile-social-links">
+                  {Object.entries(profile.social_links).filter(([,url]) => ((url || '').toLowerCase().startsWith('https://') || (url || '').toLowerCase().startsWith('http://'))).map(([key,url]) => <a key={key} href={url} target="_blank" rel="noopener noreferrer">{({instagram:'Instagram',x:'X',tiktok:'TikTok',youtube:'YouTube',website:'Web sitesi'})[key] || key} ↗</a>)}
+                </div>}
               </div>
               <div className="profile-hero-actions">
                 {publicProfileId !== userId ? (
@@ -1557,13 +1658,52 @@ export default function App() {
             </div>
           </div>}
 
+          <section className="profile-section-block profile-posts-section">
+            <div className="profile-block-head"><span className="eyebrow">YAZARIN NOT DEFTERİ</span><h2>Paylaşımlar</h2><p>Bu yazarın toplulukla paylaştığı düşünceler ve okuma notları.</p></div>
+            {publicProfileId === userId && <form className="author-post-composer" onSubmit={createAuthorPost}>
+              <label htmlFor="profile-post-content">Aklından geçenleri paylaş</label>
+              <textarea id="profile-post-content" rows={3} maxLength={2000} value={postContent} onChange={e=>setPostContent(e.target.value)} placeholder="Bir kitap, bir cümle, bir fikir ya da yazma sürecinden küçük bir not…"/>
+              <div><span>{postContent.length}/2000</span><button className="button" disabled={postBusy || !postContent.trim()}>{postBusy ? 'Paylaşılıyor…' : 'Paylaş'}</button></div>
+            </form>}
+            {authorPosts.length ? <div className="author-post-list">{authorPosts.map(post => <article className="author-post-card" key={post.id}>
+              <div className="author-post-head">
+                <button type="button" className="author-post-author" onClick={() => openProfile(post.author_id)}>
+                  {post.avatar_url ? <img src={post.avatar_url} alt="" /> : <span>{(post.author_name || 'Y').slice(0,1).toLocaleUpperCase('tr-TR')}</span>}
+                  <span><strong>{post.author_name}</strong><small>{new Date(post.created_at).toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'})}</small></span>
+                </button>
+                {post.author_id === userId && <button type="button" className="author-post-delete" onClick={() => deleteAuthorPost(post.id)} aria-label="Paylaşımı sil">×</button>}
+              </div>
+              <p>{post.body}</p>
+              <button type="button" className={'author-post-like' + (post.is_liked ? ' is-liked' : '')} onClick={() => togglePostLike(post)} aria-pressed={post.is_liked}>♡ <span>{post.likes_count}</span> Beğen</button>
+            </article>)}</div> : <div className="author-post-empty"><span>✧</span><strong>Henüz bir paylaşım yok.</strong><p>{publicProfileId === userId ? 'İstersen ilk notunu burada paylaşabilirsin. Paylaşım yapmak tamamen isteğe bağlı.' : 'Bu yazar henüz toplulukla bir not paylaşmamış.'}</p></div>}
+          </section>
+
           {publicProfileId === userId && <form id="profile-edit-section" className="profile-edit-card" onSubmit={saveProfile}>
             <div className="profile-edit-head">
               <div><span className="eyebrow">KİŞİSEL ALAN · YAZAR KÜNYEN</span><h2>Profilini düzenle</h2><p>Diğer hikâye üyeleri görünen adını, kalem biyografini ve katkı kartını görebilir.</p></div>
             </div>
+            <div className="profile-media-edit-grid">
+              <div className="profile-media-control">
+                <div className="profile-media-preview">{profileForm.avatar_url && !profileAvatarFile ? <img src={profileForm.avatar_url} alt="Mevcut profil fotoğrafı"/> : <span>{profileAvatarFile ? profileAvatarFile.name : 'Fotoğraf eklenmedi'}</span>}</div>
+                <label>Profil fotoğrafı<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>setProfileAvatarFile(e.target.files?.[0] || null)}/></label>
+                {profileForm.avatar_url && <button type="button" className="text-button" onClick={()=>{setProfileForm(v=>({...v,avatar_url:null}));setProfileAvatarFile(null);}}>Fotoğrafı kaldır</button>}
+              </div>
+              <div className="profile-media-control">
+                <div className="profile-cover-preview">{profileCoverFile ? profileCoverFile.name : profileForm.cover_url ? 'Kapak görseli eklendi' : 'Kapak görseli eklenmedi'}</div>
+                <label>Kapak görseli<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>setProfileCoverFile(e.target.files?.[0] || null)}/></label>
+                {profileForm.cover_url && <button type="button" className="text-button" onClick={()=>{setProfileForm(v=>({...v,cover_url:null}));setProfileCoverFile(null);}}>Kapağı kaldır</button>}
+              </div>
+              <p className="profile-media-note">Fotoğraf ve kapak tamamen isteğe bağlıdır. JPG, PNG veya WebP · En fazla 5 MB.</p>
+            </div>
             <div className="profile-edit-fields">
               <label>Görünen ad (Kalem adın)<input required minLength={2} maxLength={40} value={profileForm.display_name} onChange={e => setProfileForm(v => ({...v,display_name:e.target.value}))} placeholder="Örn. Selin Karahan"/></label>
               <label>Hakkımda &amp; Edebî İlgi Alanların<textarea rows={4} maxLength={500} value={profileForm.bio} onChange={e => setProfileForm(v => ({...v,bio:e.target.value}))} placeholder="Kendinden, sevdiğin anlatı türlerinden ve yazma alışkanlıklarından bahset…"/></label>
+            </div>
+            <div className="profile-social-edit">
+              <div><strong>Sosyal medya ve web</strong><p>Yalnızca eklediğin bağlantılar profilinde görünür.</p></div>
+              <div className="profile-social-fields">
+                {['instagram','x','tiktok','youtube','website'].map(key=><label key={key}>{({instagram:'Instagram',x:'X',tiktok:'TikTok',youtube:'YouTube',website:'Web sitesi'})[key]}<input type="text" inputMode="url" value={profileForm.social_links?.[key] || ''} onChange={e=>setProfileForm(v=>({...v,social_links:{...(v.social_links||{}),[key]:e.target.value}}))} placeholder="Kullanıcı adı veya bağlantı"/></label>)}
+              </div>
             </div>
             <div className="profile-edit-footer">
               <div className="profile-char-meter">
@@ -1693,6 +1833,24 @@ export default function App() {
             <button type="button" className="reader-back-cover-button" onClick={() => { const root = document.querySelector('.reader-page'); const top = root ? root.getBoundingClientRect().top + window.scrollY : window.scrollY; setReaderCoverOpen(false); requestAnimationFrame(() => window.scrollTo(0, top)); }}>← Kapağa dön</button>
           </>}
           </div>
+        </section> : view === 'feed' ? <section className="community-feed-page">
+          <div className="community-feed-heading"><span className="eyebrow">ORTAK ROMAN TOPLULUĞU</span><h1>Yazarların dünyasından.</h1><p>Okuduklarını, düşündüklerini ve yazma yolculuğundan küçük parçaları paylaş.</p></div>
+          <form className="author-post-composer feed-composer" onSubmit={createAuthorPost}>
+            <label htmlFor="feed-post-content">Bugün ne paylaşmak istersin?</label>
+            <textarea id="feed-post-content" rows={3} maxLength={2000} value={postContent} onChange={e=>setPostContent(e.target.value)} placeholder="Bir kitap, bir cümle, bir fikir ya da yazma sürecinden küçük bir not…"/>
+            <div><span>{postContent.length}/2000</span><button className="button" disabled={postBusy || !postContent.trim()}>{postBusy ? 'Paylaşılıyor…' : 'Paylaş'}</button></div>
+          </form>
+          <div className="author-post-list community-post-list">{feedPosts.length ? feedPosts.map(post => <article className="author-post-card" key={post.id}>
+            <div className="author-post-head">
+              <button type="button" className="author-post-author" onClick={() => openProfile(post.author_id)}>
+                {post.avatar_url ? <img src={post.avatar_url} alt="" /> : <span>{(post.author_name || 'Y').slice(0,1).toLocaleUpperCase('tr-TR')}</span>}
+                <span><strong>{post.author_name}</strong><small>{new Date(post.created_at).toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'})}</small></span>
+              </button>
+              {post.author_id === userId && <button type="button" className="author-post-delete" onClick={() => deleteAuthorPost(post.id)} aria-label="Paylaşımı sil">×</button>}
+            </div>
+            <p>{post.body}</p>
+            <button type="button" className={'author-post-like' + (post.is_liked ? ' is-liked' : '')} onClick={() => togglePostLike(post)} aria-pressed={post.is_liked}>♡ <span>{post.likes_count}</span> Beğen</button>
+          </article>) : <div className="author-post-empty"><span>✧</span><strong>Akış henüz sessiz.</strong><p>Topluluğun ilk paylaşımını sen yapabilirsin.</p></div>}</div>
         </section> : view === 'home' ? <section className="home-page">
           <div className="home-welcome">
             <div>

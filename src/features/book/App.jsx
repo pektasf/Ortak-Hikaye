@@ -1374,7 +1374,7 @@ export default function App() {
                   <span className="reader-page-number">{readerPageIndex+2}</span>
                 </>}
               </article>
-              {readerTurn && <div className={'page-flip-overlay ' + readerTurn}><div className="page-flip-front"><span>{readerChapter.title}</span><p>{(readerPages[readerTurn==='forward'?readerPageIndex+1:readerPageIndex] || []).map(paragraph=>paragraph.content).join('\n\n').slice(0,450)}</p></div><div className="page-flip-back"></div></div>}
+              {readerTurn && <div className={'page-flip-overlay ' + readerTurn}><div className="page-flip-front"><span>{readerChapter.title}</span><p>{(readerPages[readerTurn==='forward' && effectiveReaderLayout==='spread' ? readerPageIndex+1 : readerPageIndex] || []).map(paragraph=>paragraph.content).join('\n\n').slice(0,450)}</p></div><div className="page-flip-back"><span>{readerChapter.title}</span><p>{(readerPages[readerTurn==='forward' ? readerPageIndex+(effectiveReaderLayout==='spread'?2:1) : readerPageIndex-1] || []).map(paragraph=>paragraph.content).join('\n\n').slice(0,450)}</p></div></div>}
             </div>}
             <div className="reader-controls">
               <button className="button light" disabled={readingIndex===0 && readerPageIndex===0} onClick={()=>{if(effectiveReaderLayout!=='scroll' && readerPageIndex>0)turnBookPage(-1);else if(readingIndex>0){setReadingIndex(i=>i-1);setReaderPageIndex(0);}}}>← Önceki</button>

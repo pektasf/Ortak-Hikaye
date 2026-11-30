@@ -150,6 +150,8 @@ export default function App() {
   const [authorized, setAuthorized] = useState(false);
   const [role, setRole] = useState('writer');
   const [email, setEmail] = useState('');
+  const [accountEmail, setAccountEmail] = useState('');
+  const [accountLinkBusy, setAccountLinkBusy] = useState(false);
   const [name, setName] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -818,27 +820,31 @@ export default function App() {
     event.preventDefault();
     const storyInvite = window.localStorage.getItem('ortak_roman_story_invite');
     const bootstrap = window.localStorage.getItem('ortak_roman_bootstrap') === '1';
-    if (!storyInvite && !bootstrap) {
-      setNotice('Giriş için önce hikâye davet bağlantısını açmalısın. Ana yönetici hesabı için site adresinin sonuna ?setup=1 ekle.');
-      return;
-    }
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!normalizedEmail) { setNotice('Devam etmek için e-posta adresini yazmalısın.'); return; }
     setBusy(true);
-    if (storyInvite) {
-      const { error } = await supabase.auth.signInAnonymously({
-        options: { data: { name: name.trim() || 'Yazar' } }
-      });
-      if (error) setNotice('Davetle katılım başlatılamadı: ' + error.message);
-      else setNotice('Davet doğrulanıyor, hikâyen hazırlanıyor…');
-    } else {
-      const redirect = window.location.origin + window.location.pathname + '?setup=1';
-      const { error } = await supabase.auth.signInWithOtp({
-        email, options: { emailRedirectTo: redirect, shouldCreateUser: true }
-      });
-      setNotice(error?.message || 'Yönetici giriş bağlantısı e-posta adresine gönderildi.');
-    }
+    const redirect = new URL(window.location.origin + window.location.pathname);
+    if (storyInvite) redirect.searchParams.set('story_invite', storyInvite);
+    if (bootstrap) redirect.searchParams.set('setup', '1');
+    const { error } = await supabase.auth.signInWithOtp({
+      email: normalizedEmail,
+      options: { emailRedirectTo: redirect.toString(), shouldCreateUser: Boolean(storyInvite), data: storyInvite ? { name: name.trim() || 'Yazar' } : undefined }
+    });
+    if (error) setNotice('Giriş bağlantısı gönderilemedi: ' + error.message);
+    else setNotice(storyInvite ? 'Hikâye davetiyle hesabını doğrulaman için giriş bağlantısı e-posta adresine gönderildi. Bağlantıyı başka bir cihazda açsan da davetin korunur.' : 'Hesabına giriş bağlantısı e-posta adresine gönderildi. Bağlantıyı açtığında aynı hesabın ve hikâyelerin yüklenecek.');
     setBusy(false);
   }
 
+  async function linkCurrentAccount(event) {
+    event.preventDefault();
+    const normalizedEmail = accountEmail.trim().toLowerCase();
+    if (!normalizedEmail || !session?.user?.is_anonymous) return;
+    setAccountLinkBusy(true);
+    const { error } = await supabase.auth.updateUser({ email: normalizedEmail }, { emailRedirectTo: window.location.origin + window.location.pathname });
+    if (error) setNotice('Hesap e-postası bağlanamadı: ' + error.message + '. Supabase Auth ayarlarında manuel kimlik bağlama etkin olmalı; bu e-posta başka bir hesaba bağlıysa mevcut hesabınla giriş yapmalısın.');
+    else setNotice('Doğrulama bağlantısı gönderildi. E-postandaki bağlantıyı açınca bu mevcut hesabın kalıcı olacak; hikâye üyeliklerin ve yazıların aynı hesapta kalacak.');
+    setAccountLinkBusy(false);
+  }
   async function copyLink(url) {
     try {
       await navigator.clipboard.writeText(url);
@@ -1732,19 +1738,19 @@ export default function App() {
         <section className="panel login-panel">
           <div className="login-panel-mark">✦</div><span className="eyebrow">DAVETLİ YAZARLAR İÇİN</span>
           <h2>Hikâyeye katıl.</h2>
-          <p>{window.localStorage.getItem('ortak_roman_story_invite') ? 'Davet bağlantın doğrulandığında e-posta gerektirmeden hikâyeye katılabilirsin.' : 'Katılmak için sana gönderilen geçerli hikâye davet bağlantısını açmalısın.'}</p>
+          <p>{window.localStorage.getItem('ortak_roman_story_invite')
+            ? 'Davetini e-posta hesabına bağla. Böylece aynı hesapla farklı cihazlardan da hikâyene erişebilirsin.'
+            : 'E-posta adresinle güvenli giriş bağlantısı al. Her cihazda aynı hesabını kullan.'}</p>
           <form onSubmit={signIn} className="login-form">
-            {window.localStorage.getItem('ortak_roman_story_invite') ? <>
+            {window.localStorage.getItem('ortak_roman_story_invite') && <>
               <label htmlFor="login-name">YAZAR ADIN (İSTEĞE BAĞLI)</label>
               <input id="login-name" type="text" maxLength={24} placeholder="Nasıl görünmek istersin?" value={name} onChange={e => setName(e.target.value)} />
-              <button className="button" disabled={busy}>{busy ? 'Katılınıyor…' : 'Davetle hikâyeye katıl'} <span>→</span></button>
-            </> : window.localStorage.getItem('ortak_roman_bootstrap') === '1' ? <>
-              <label htmlFor="login-email">YÖNETİCİ E-POSTA ADRESİ</label>
-              <input id="login-email" type="email" required placeholder="ornek@eposta.com" value={email} onChange={e => setEmail(e.target.value)} />
-              <button className="button" disabled={busy}>{busy ? 'Gönderiliyor…' : 'Yönetici giriş bağlantısı gönder'} <span>→</span></button>
-            </> : <button className="button" type="button" disabled>Önce davet bağlantısını aç</button>}
+            </>}
+            <label htmlFor="login-email">E-POSTA ADRESİN</label>
+            <input id="login-email" type="email" autoComplete="email" required placeholder="ornek@eposta.com" value={email} onChange={e => setEmail(e.target.value)} />
+            <button className="button" disabled={busy || !email.trim()}>{busy ? 'Gönderiliyor…' : 'E-posta giriş bağlantısı gönder'} <span>→</span></button>
           </form>
-          <div className="login-footnote"><span>◈</span> Davet bağlantısına sahip olan herkes katılabilir; e-posta onayı gerekmez.</div>
+          <div className="login-footnote"><span>◈</span> Şifresiz e-posta doğrulaması. Aynı e-posta ile tüm cihazlardan giriş yapabilirsin.</div>
         </section>
       </div> : <>
         {view === 'profile' ? <section className="profile-page">
@@ -1902,6 +1908,23 @@ export default function App() {
             </article>)}</div> : <div className="author-post-empty"><span>✧</span><strong>Henüz bir paylaşım yok.</strong><p>{publicProfileId === userId ? 'İstersen ilk notunu burada paylaşabilirsin. Paylaşım yapmak tamamen isteğe bağlı.' : 'Bu yazar henüz toplulukla bir not paylaşmamış.'}</p></div>}
           </section>
 
+          {publicProfileId === userId && <section className="account-link-card" aria-labelledby="account-link-title">
+            <div>
+              <span className="eyebrow">HESAP GÜVENLİĞİ · CİHAZLAR ARASI ERİŞİM</span>
+              <h2 id="account-link-title">Hesabın</h2>
+              {session?.user?.is_anonymous ? <>
+                <p>Şu an bu cihazda anonim oturum kullanıyorsun. E-postanı doğrulayarak mevcut hesabını kalıcı hâle getir. Hikâye üyeliklerin, yazıların ve profilin aynı kullanıcı kimliğinde korunur.</p>
+                <form className="account-link-form" onSubmit={linkCurrentAccount}>
+                  <label htmlFor="account-link-email">E-posta adresin</label>
+                  <input id="account-link-email" type="email" autoComplete="email" required value={accountEmail} onChange={event => setAccountEmail(event.target.value)} placeholder="ornek@eposta.com"/>
+                  <button className="button" disabled={accountLinkBusy || !accountEmail.trim()}>{accountLinkBusy ? 'Gönderiliyor…' : 'Hesabımı e-postaya bağla'}</button>
+                </form>
+              </> : <>
+                <p>Bu hesap kalıcı. Farklı cihazlarda aynı e-posta adresiyle giriş yaptığında aynı yazar profiline ve hikâyelerine erişirsin.</p>
+                <div className="account-linked-email">{session?.user?.email || 'E-posta bilgisi bulunamadı'}</div>
+              </>}
+            </div>
+          </section>}
           {publicProfileId === userId && <form id="profile-edit-section" className="profile-edit-card" onSubmit={saveProfile}>
             <div className="profile-edit-head">
               <div><span className="eyebrow">KİŞİSEL ALAN · YAZAR KÜNYEN</span><h2>Profilini düzenle</h2><p>Diğer hikâye üyeleri görünen adını, kalem biyografini ve katkı kartını görebilir.</p></div>

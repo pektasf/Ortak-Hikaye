@@ -170,6 +170,7 @@ export default function App() {
   const [storySettingsBusy, setStorySettingsBusy] = useState(false);
   const [storyTitleBusy, setStoryTitleBusy] = useState(false);
   const [readerAuthors, setReaderAuthors] = useState([]);
+  const [readerCoverOpen, setReaderCoverOpen] = useState(false);
   const [chapters, setChapters] = useState([]);
   const [activeChapterId, setActiveChapterId] = useState('');
   const [editorTitle, setEditorTitle] = useState('');
@@ -1323,11 +1324,21 @@ export default function App() {
           <div className={'reader-book reader-layout-' + effectiveReaderLayout + ' reader-tone-' + readerTone}
                style={{'--reader-font-size': readerFontSize + 'px'}}
                onMouseUp={captureSentenceSelection} onTouchEnd={captureSentenceSelection}>
-            <div className="reader-running-head"><span>{book?.title || 'Ortak Roman'}</span><span>{activeStory?.title || ''}</span></div>
-            <section className="reader-frontmatter">
-              <span className="reader-front-kicker">ORTAK ROMAN · BİRLİKTE YAZILAN BİR KİTAP</span>
-              <div className="reader-front-cover"><span className="reader-front-symbol">✦</span><h1>{book?.title || 'Ortak Roman'}</h1>{book?.subtitle && <p className="reader-front-subtitle">{book.subtitle}</p>}<div className="reader-front-rule"/><h2>{activeStory?.title || 'Hikâye'}</h2>{book?.note && <p className="reader-front-description">{book.note}</p>}<div className="reader-front-authors"><small>YAZARLAR</small><strong>{readerAuthors.length ? readerAuthors.join(' · ') : 'Ortak yazarlar'}</strong></div><small className="reader-front-date">{'OLUŞTURULMA TARİHİ · ' + (activeStory?.created_at ? new Date(activeStory.created_at).toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'}) : 'Tarih belirtilmedi')}</small></div>
-            </section>
+            {readerCoverOpen && <div className="reader-running-head"><span>{book?.title || 'Ortak Roman'}</span><span>{activeStory?.title || ''}</span></div>}
+            {!readerCoverOpen && <section className="reader-cover-stage" aria-label="Kitap kapağı">
+              <div className="reader-front-cover">
+                <span className="reader-front-symbol">✦</span>
+                <h1>{book?.title || 'Ortak Roman'}</h1>
+                {book?.subtitle && <p className="reader-front-subtitle">{book.subtitle}</p>}
+                <div className="reader-front-rule"/>
+                <h2>{activeStory?.title || 'Hikâye'}</h2>
+                {book?.note && <p className="reader-front-description">{book.note}</p>}
+                <div className="reader-front-authors"><small>YAZARLAR</small><strong>{readerAuthors.length ? readerAuthors.join(' · ') : 'Ortak yazarlar'}</strong></div>
+                <small className="reader-front-date">{'OLUŞTURULMA TARİHİ · ' + (activeStory?.created_at ? new Date(activeStory.created_at).toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'}) : 'Tarih belirtilmedi')}</small>
+                <button type="button" className="reader-open-book-button" onClick={() => setReaderCoverOpen(true)}>Kitabı aç <span aria-hidden="true">→</span></button>
+              </div>
+            </section>}
+            {readerCoverOpen && <>
             {readerChapters.length > 1 && <nav className="reader-toc" aria-label="Kitap içindekiler">
               <span className="eyebrow">KİTAP İÇERİĞİ</span>
               <h2>İçindekiler</h2>
@@ -1366,6 +1377,8 @@ export default function App() {
               <div className="reader-progress-label"><span>OKUMA İLERLEMESİ</span><strong>{readerChapters.length ? Math.round(((readingIndex + (effectiveReaderLayout==='scroll' ? 0.5 : Math.min(readerPageIndex+readerPageStep,readerPages.length)/Math.max(1,readerPages.length))) / readerChapters.length) * 100) : 0}%</strong></div>
               <div className="reader-progress-track"><span style={{width:(readerChapters.length ? Math.min(100,Math.round(((readingIndex + (effectiveReaderLayout==='scroll' ? 0.5 : Math.min(readerPageIndex+readerPageStep,readerPages.length)/Math.max(1,readerPages.length))) / readerChapters.length) * 100)) : 0)+'%'}}/></div>
             </div>
+            <button type="button" className="reader-back-cover-button" onClick={() => setReaderCoverOpen(false)}>← Kapağa dön</button>
+          </>}
           </div>
         </section> : view === 'home' ? <section className="home-page">
           <div className="home-welcome">

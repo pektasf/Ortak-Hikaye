@@ -3,13 +3,8 @@
    known cascade conflicts without rewriting legacy feature styles. */
 :root { color-scheme: light; }
 html.dark { color-scheme: dark; }
-.workspace-grid { align-items: start; }
-.workspace-sidebar {
-  position: static !important; inset: auto !important; z-index: auto !important;
-  align-self: start; max-height: none !important; overflow: visible !important; min-width: 0;
-}
-.workspace-main,.chapter-layout,.chapter-editor-wrap,.chapter-sidebar { min-width: 0; }
-.story-settings-form,.workspace-main,.chapter-editor-wrap { position: relative; z-index: 0; }
+.chapter-layout, .chapter-editor-wrap, .chapter-sidebar{ min-width: 0; }
+.story-settings-form, .chapter-editor-wrap{ position: relative; z-index: 0; }
 .chapter-read-preview {
   box-sizing: border-box; min-height: min(280px,40vh); max-height: min(560px,68vh);
   overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
@@ -19,27 +14,6 @@ html.dark { color-scheme: dark; }
 }
 @media(max-width:860px){.chapter-read-preview{min-height:min(240px,36vh);max-height:58vh}}
 @media(max-width:600px){.chapter-read-preview{min-height:min(200px,34vh);max-height:54vh}}
-
-
-/* Workspace UI correction pass — 2026-11-30.
-   The story list must participate in document flow; only the global nav is sticky. */
-.workspace-grid{
-  align-items:start!important;
-  grid-template-columns:minmax(230px,280px) minmax(0,1fr);
-  gap:clamp(14px,1.8vw,24px);
-}
-.workspace-sidebar{
-  position:static!important;
-  inset:auto!important;
-  top:auto!important;
-  z-index:auto!important;
-  align-self:start!important;
-  height:auto!important;
-  max-height:none!important;
-  overflow:visible!important;
-  overscroll-behavior:initial!important;
-}
-.workspace-main{position:relative;z-index:0;min-width:0}
 .workspace-settings{
   position:relative!important;
   z-index:0!important;
@@ -75,13 +49,9 @@ html.dark { color-scheme: dark; }
 .chapter-read-preview .chapter-preview-empty{color:var(--editorial-muted,#938477)}
 .story-heading,.story-heading-actions,.editor-toolbar,.writer-toolbar-actions{min-width:0}
 .story-heading h2,.workspace-heading h1,.chapter-title-input{overflow-wrap:anywhere}
-.workspace-sidebar,.workspace-main,.workspace-settings{box-shadow:0 8px 28px rgba(39,31,23,.045)}
-.workspace-sidebar{border-color:var(--editorial-line,#e5dacb)}
-.workspace-main{border-color:var(--editorial-line,#e5dacb)}
+.workspace-settings{box-shadow:0 8px 28px rgba(39,31,23,.045)}
 button:disabled{cursor:not-allowed}
 @media(max-width:860px){
-  .workspace-grid{grid-template-columns:minmax(0,1fr)!important}
-  .workspace-sidebar{position:static!important;max-height:none!important;overflow:visible!important}
   .settings-actions span{max-width:none}
 }
 @media(max-width:600px){
@@ -93,5 +63,5 @@ button:disabled{cursor:not-allowed}
   .chapter-read-preview p{font-size:16px;line-height:1.75}
 }
 @media(prefers-reduced-motion:reduce){
-  .workspace-sidebar,.workspace-main,.workspace-settings{scroll-behavior:auto!important;transition:none!important}
+  .workspace-settings{scroll-behavior:auto!important;transition:none!important}
 }

@@ -5,6 +5,7 @@ import SetupScreen from '../../components/setup/SetupScreen.jsx';
 import '../../styles/global.css';
 import '../../styles/editorial-design.css';
 import '../../styles/reader-pagination.css';
+import '../../styles/reference-literary-atelier.css';
 import { findReaderAuthorBlock, findReaderParagraphOffset, getReaderParagraphCredits } from './reader-attribution.js';
 import { normalizeWriterPaste } from './writer-input.js';
 import { readWriterCanvasBlocks, validateWriterBlockOwnership, mergeProtectedBlocksForDraft } from './writer-blocks.js';
@@ -162,7 +163,12 @@ export default function App() {
   const [lockNotice, setLockNotice] = useState('');
   const [view, setView] = useState(() => { try { const saved = window.localStorage.getItem('ortak_roman_view'); return ['home','workspace','reader','discover','profile'].includes(saved) ? saved : 'home'; } catch { return 'home'; } });
   const [navOpen, setNavOpen] = useState(false);
+  const [theme, setTheme] = useState(() => { try { return window.localStorage.getItem('ortak_roman_theme') === 'dark' ? 'dark' : 'light'; } catch { return 'light'; } });
   useEffect(() => { setNavOpen(false); }, [view]);
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    try { window.localStorage.setItem('ortak_roman_theme', theme); } catch { /* Theme still works for this session. */ }
+  }, [theme]);
   const [writingFont, setWritingFont] = useState('serif');
   const [writingSize, setWritingSize] = useState('20');
   const [writingLineHeight, setWritingLineHeight] = useState('1.9');
@@ -1173,9 +1179,10 @@ export default function App() {
           <div className="nav-account">
             <button type="button" className={'nav-link nav-profile' + (view === 'profile' ? ' active' : '')} aria-current={view === 'profile' ? 'page' : undefined} disabled={profileBusy} onClick={() => openProfile()}><span aria-hidden="true">◉</span> {profileBusy ? 'Açılıyor…' : 'Profilim'}</button>
             <button type="button" className="nav-signout" onClick={() => supabase.auth.signOut()}><span aria-hidden="true">↗</span> Çıkış yap</button>
+            <button type="button" className="nav-theme-toggle" onClick={() => setTheme(value => value === 'dark' ? 'light' : 'dark')} aria-label={theme === 'dark' ? 'Gündüz kâğıdına geç' : 'Gece mürekkebine geç'} title={theme === 'dark' ? 'Gündüz Kâğıdı' : 'Gece Mürekkebi'}><span aria-hidden="true">{theme === 'dark' ? '☼' : '☾'}</span><small>{theme === 'dark' ? 'Gündüz' : 'Gece'}</small></button>
           </div>
         </nav>
-      </> : <span className="eyebrow">DAVETLİ YAZARLAR</span>}
+      </> : <div className="header-guest-tools"><span className="eyebrow">DAVETLİ YAZARLAR</span><button type="button" className="nav-theme-toggle" onClick={() => setTheme(value => value === 'dark' ? 'light' : 'dark')} aria-label={theme === 'dark' ? 'Gündüz kâğıdına geç' : 'Gece mürekkebine geç'} title={theme === 'dark' ? 'Gündüz Kâğıdı' : 'Gece Mürekkebi'}><span aria-hidden="true">{theme === 'dark' ? '☼' : '☾'}</span><small>{theme === 'dark' ? 'Gündüz' : 'Gece'}</small></button></div>}
     </header>    <main className={session ? 'content workspace-content' : 'content login-content'}>
       {!session ? <div className="login-layout">
         <section className="login-hero">

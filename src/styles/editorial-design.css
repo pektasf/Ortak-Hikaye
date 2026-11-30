@@ -73,7 +73,7 @@ input:focus, textarea:focus, select:focus {
   border-color: var(--editorial-terracotta);
   box-shadow: var(--focus-ring);
 }
-.panel, .workspace-sidebar, .workspace-main, .login-panel, .setup-card {
+.panel, .login-panel, .setup-card{
   background: var(--editorial-paper);
   border-color: var(--editorial-line);
   border-radius: 16px;
@@ -323,9 +323,6 @@ html.dark .home-story-card.cover-tone-2 { background: var(--editorial-paper); }
 .workspace-heading p { color: var(--editorial-muted); }
 .workspace-stats { color: var(--editorial-muted); font-family: var(--font-mono); }
 .workspace-stats strong { color: var(--editorial-terracotta); font: 500 29px var(--font-display); }
-.workspace-sidebar, .workspace-main { border-color: var(--editorial-line); background: var(--editorial-paper); border-radius: 5px; }
-.workspace-sidebar { padding: 22px 18px; box-shadow: none; }
-.workspace-main { padding: clamp(20px,3vw,34px); box-shadow: var(--shadow-card); }
 .sidebar-heading, .story-heading, .chapter-sidebar-title { border-color: var(--editorial-line); }
 .sidebar-heading h2, .story-heading h2, .chapter-sidebar-title h3 {
   color: var(--editorial-ink); font-family: var(--font-display);
@@ -489,7 +486,6 @@ html.dark .story-nav-item.active { background: #30252a; }
 @media (max-width: 900px) {
   .home-welcome { grid-template-columns: minmax(0,1fr) 260px; padding: 34px 30px; }
   .home-book-object { transform: scale(.84) rotate(2deg); transform-origin: center; }
-  .workspace-grid { grid-template-columns: 235px minmax(0,1fr); }
   .chapter-layout { grid-template-columns: 175px minmax(0,1fr); gap: 16px; }
   .reader-book { padding: 16px; }
 }
@@ -519,9 +515,6 @@ html.dark .story-nav-item.active { background: #30252a; }
   .login-panel { padding: 28px 22px 24px; }
   .login-panel h2 { font-size: 35px; }
   .workspace-heading { align-items: flex-start; flex-direction: column; gap: 12px; }
-  .workspace-grid { grid-template-columns: 1fr; }
-  .workspace-sidebar { position: static; }
-  .workspace-main { padding: 18px 14px; }
   .story-heading { flex-direction: column; }
   .story-heading-actions { justify-content: flex-start; }
   .chapter-layout { grid-template-columns: 1fr; }
@@ -788,9 +781,8 @@ html.writer-keyboard-open .chapter-editor-wrap.focus-mode{
 @media(max-width:680px){
   .content,.workspace-content,.topbar{width:calc(100% - 20px)!important;max-width:100%!important}
   .workspace-content{margin-top:16px!important}
-  .workspace-heading,.workspace-grid,.chapter-layout{grid-template-columns:minmax(0,1fr)!important;gap:12px!important}
-  .workspace-heading>* , .workspace-sidebar,.workspace-main,.chapter-sidebar,.chapter-editor-wrap{grid-column:1/-1!important;min-width:0!important}
-  .workspace-sidebar,.workspace-main{padding:15px!important}
+  .workspace-heading, .chapter-layout{grid-template-columns:minmax(0,1fr)!important;gap:12px!important}
+  .workspace-heading>*, .chapter-sidebar, .chapter-editor-wrap{grid-column:1/-1!important;min-width:0!important}
   .chapter-editor-wrap:not(.focus-mode){width:100%!important;min-width:0!important}
   .editor-toolbar:not(.focus-mode .editor-toolbar){flex-wrap:wrap!important;gap:8px!important}
   .editor-meta:not(.focus-mode .editor-meta){align-items:flex-start!important}
@@ -829,10 +821,6 @@ html.writer-keyboard-open .chapter-editor-wrap.focus-mode{
 .workspace-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin-bottom:22px}
 .workspace-heading h1{margin:8px 0 5px;letter-spacing:-.025em}
 .workspace-stats{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
-.workspace-grid{display:grid;grid-template-columns:minmax(245px,.31fr) minmax(0,1fr);align-items:start;gap:22px}
-.workspace-sidebar,.workspace-main{min-width:0;border-radius:12px}
-.workspace-sidebar{position:sticky;top:94px;max-height:calc(100svh - 112px);overflow:auto;scrollbar-width:thin}
-.workspace-main{padding:clamp(20px,2.8vw,36px)}
 .story-nav{display:grid;gap:5px}
 .story-nav-item{min-width:0;min-height:64px;padding:10px 12px;transition:background .18s ease,box-shadow .18s ease}
 .story-nav-item>span:nth-child(2){min-width:0}
@@ -849,7 +837,7 @@ html.writer-keyboard-open .chapter-editor-wrap.focus-mode{
 button,a,input,textarea,select{touch-action:manipulation}
 button:focus-visible,a:focus-visible{outline:3px solid rgba(192,97,58,.55);outline-offset:3px}
 .button,.text-button{transition:background .18s ease,color .18s ease,border-color .18s ease,box-shadow .18s ease,transform .18s ease}
-.panel,.workspace-sidebar,.workspace-main,.author-card,.profile-edit-card,.profile-stat-card{box-shadow:0 12px 34px rgba(39,31,23,.045)}
+.panel, .author-card, .profile-edit-card, .profile-stat-card{box-shadow:0 12px 34px rgba(39,31,23,.045)}
 input,textarea,select{max-width:100%}
 img,svg,video,canvas{max-width:100%}
 .home-story-card,.author-card,.profile-edit-card,.profile-stat-card{transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
@@ -859,7 +847,6 @@ img,svg,video,canvas{max-width:100%}
   .topbar{padding-inline:22px;gap:14px}
   .app-navigation{gap:10px}
   .nav-link,.nav-signout{padding-inline:9px;font-size:10px}
-  .workspace-grid{grid-template-columns:minmax(220px,.34fr) minmax(0,1fr);gap:16px}
   .chapter-layout{grid-template-columns:minmax(175px,.3fr) minmax(0,1fr);gap:16px}
 }
 @media(max-width:860px){
@@ -882,8 +869,6 @@ img,svg,video,canvas{max-width:100%}
   .nav-account{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:10px 0 0;border-top:1px solid rgba(255,255,255,.15);border-left:0}
   .nav-link,.nav-signout{justify-content:flex-start;min-height:44px;padding:10px 12px;border-color:rgba(255,255,255,.09);background:rgba(255,255,255,.035);font-size:11px}
   .workspace-content{margin-top:24px}
-  .workspace-grid{grid-template-columns:minmax(0,1fr)}
-  .workspace-sidebar{position:static;max-height:none;overflow:visible}
   .story-nav{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 9px;scroll-snap-type:x proximity}
   .story-nav-item{flex:0 0 min(260px,72vw);scroll-snap-align:start}
   .chapter-layout{grid-template-columns:minmax(0,1fr)}
@@ -906,7 +891,6 @@ img,svg,video,canvas{max-width:100%}
   .workspace-heading{gap:12px;margin-bottom:14px}
   .workspace-heading h1{font-size:clamp(32px,9vw,44px)}
   .workspace-stats{font-size:9px}
-  .workspace-main,.workspace-sidebar{padding:16px 13px!important;border-radius:10px}
   .story-heading{flex-direction:column;gap:12px}
   .story-heading h2{font-size:31px}
   .chapter-sidebar{padding-bottom:12px}

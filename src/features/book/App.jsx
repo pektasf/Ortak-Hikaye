@@ -728,8 +728,8 @@ export default function App() {
   useEffect(() => {
     try {
       window.localStorage.setItem('ortak_roman_view', view);
+      // Do not erase the saved story during the initial auth/data-loading render.
       if (activeStoryId) window.localStorage.setItem('ortak_roman_active_story', activeStoryId);
-      else window.localStorage.removeItem('ortak_roman_active_story');
       if (activeChapterId) window.localStorage.setItem('ortak_roman_active_chapter', activeChapterId);
     } catch {}
   }, [view, activeStoryId, activeChapterId]);
@@ -865,6 +865,7 @@ export default function App() {
     if (editorDirty && !window.confirm('Kaydedilmemiş değişikliklerin var. Yeni eser oluşturma ekranına geçmek istiyor musun?')) return;
     setEditorDirty(false);
     setActiveStoryId('');
+    try { window.localStorage.removeItem('ortak_roman_active_story'); } catch {}
     setNewStoryTitle('');
     setNewStoryDescription('');
     setNewStoryTheme('');

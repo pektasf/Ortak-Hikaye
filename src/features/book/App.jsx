@@ -209,6 +209,10 @@ export default function App() {
   const [profileCoverFile, setProfileCoverFile] = useState(null);
   const [authorPosts, setAuthorPosts] = useState([]);
   const [feedPosts, setFeedPosts] = useState([]);
+  const [postComments, setPostComments] = useState({});
+  const [postCommentsOpen, setPostCommentsOpen] = useState({});
+  const [postCommentDrafts, setPostCommentDrafts] = useState({});
+  const [postCommentBusy, setPostCommentBusy] = useState({});
   const [postContent, setPostContent] = useState('');
   const [postBusy, setPostBusy] = useState(false);
   const [profileBusy, setProfileBusy] = useState(false);
@@ -1135,6 +1139,35 @@ export default function App() {
       if (view === 'profile') await loadAuthorPosts(publicProfileId);
     }
   }
+  async function loadPostComments(postId) {
+    const { data, error } = await supabase.rpc('get_author_post_comments', { p_post_id: postId });
+    if (error) { setNotice('Yorumlar yüklenemedi: ' + error.message); return []; }
+    setPostComments(current => ({ ...current, [postId]: data || [] }));
+    return data || [];
+  }
+
+  async function togglePostComments(postId) {
+    const isOpen = Boolean(postCommentsOpen[postId]);
+    setPostCommentsOpen(current => ({ ...current, [postId]: !isOpen }));
+    if (!isOpen && !Object.prototype.hasOwnProperty.call(postComments, postId)) await loadPostComments(postId);
+  }
+
+  async function createPostComment(event, postId) {
+    event.preventDefault();
+    const body = String(postCommentDrafts[postId] || '').trim();
+    if (!body || body.length > 1000) return;
+    setPostCommentBusy(current => ({ ...current, [postId]: true }));
+    const { error } = await supabase.from('author_post_comments').insert({ post_id: postId, author_id: userId, body });
+    if (error) setNotice('Yorum gönderilemedi: ' + error.message);
+    else { setPostCommentDrafts(current => ({ ...current, [postId]: '' })); await loadPostComments(postId); }
+    setPostCommentBusy(current => ({ ...current, [postId]: false }));
+  }
+
+  async function deletePostComment(postId, commentId) {
+    if (!window.confirm('Bu yorumu silmek istiyor musun?')) return;
+    const { error } = await supabase.from('author_post_comments').delete().eq('id', commentId).eq('author_id', userId);
+    if (error) setNotice('Yorum silinemedi: ' + error.message); else await loadPostComments(postId);
+  }
 
   async function deleteAuthorPost(postId) {
     if (!window.confirm('Bu paylaşımı silmek istiyor musun?')) return;
@@ -1679,6 +1712,25 @@ export default function App() {
               </div>
               <p>{post.body}</p>
               <button type="button" className={'author-post-like' + (post.is_liked ? ' is-liked' : '')} onClick={() => togglePostLike(post)} aria-pressed={post.is_liked}>♡ <span>{post.likes_count}</span> Beğen</button>
+              <div className="author-post-actions">
+                <button type="button" className="author-post-comment-toggle" onClick={() => togglePostComments(post.id)} aria-expanded={Boolean(postCommentsOpen[post.id])}>
+                  <span aria-hidden="true">◌</span> {postCommentsOpen[post.id] ? 'Yorumları gizle' : 'Yorum yap / yorumları gör'}
+                  {Object.prototype.hasOwnProperty.call(postComments, post.id) && <span className="author-post-comment-count">{postComments[post.id].length}</span>}
+                </button>
+              </div>
+              {postCommentsOpen[post.id] && <section className="author-post-comments" aria-label="Paylaşım yorumları">
+                {(postComments[post.id] || []).length ? <div className="author-post-comment-list">
+                  {postComments[post.id].map(comment => <article className="author-post-comment" key={comment.id}>
+                    {comment.avatar_url ? <img src={comment.avatar_url} alt="" /> : <span className="author-post-comment-avatar">{(comment.author_name || 'Y').slice(0,1).toLocaleUpperCase('tr-TR')}</span>}
+                    <div className="author-post-comment-body"><div><strong>{comment.author_name || 'Yazar'}</strong><small>{new Date(comment.created_at).toLocaleDateString('tr-TR',{day:'numeric',month:'short',year:'numeric'})}</small></div><p>{comment.body}</p></div>
+                    {comment.author_id === userId && <button type="button" className="author-post-comment-delete" onClick={() => deletePostComment(post.id, comment.id)} aria-label="Yorumu sil">×</button>}
+                  </article>)}
+                </div> : <p className="author-post-comments-empty">Henüz yorum yok. İlk yorumu sen yaz.</p>}
+                <form className="author-post-comment-form" onSubmit={event => createPostComment(event, post.id)}>
+                  <textarea rows={2} maxLength={1000} value={postCommentDrafts[post.id] || ''} onChange={event => setPostCommentDrafts(current => ({ ...current, [post.id]: event.target.value }))} placeholder="Bu paylaşım hakkında ne düşünüyorsun?"/>
+                  <div><small>{(postCommentDrafts[post.id] || '').length}/1000</small><button type="submit" className="button" disabled={Boolean(postCommentBusy[post.id]) || !(postCommentDrafts[post.id] || '').trim()}>{postCommentBusy[post.id] ? 'Gönderiliyor…' : 'Yorumu gönder'}</button></div>
+                </form>
+              </section>}
             </article>)}</div> : <div className="author-post-empty"><span>✧</span><strong>Henüz bir paylaşım yok.</strong><p>{publicProfileId === userId ? 'İstersen ilk notunu burada paylaşabilirsin. Paylaşım yapmak tamamen isteğe bağlı.' : 'Bu yazar henüz toplulukla bir not paylaşmamış.'}</p></div>}
           </section>
 
@@ -1854,6 +1906,25 @@ export default function App() {
             </div>
             <p>{post.body}</p>
             <button type="button" className={'author-post-like' + (post.is_liked ? ' is-liked' : '')} onClick={() => togglePostLike(post)} aria-pressed={post.is_liked}>♡ <span>{post.likes_count}</span> Beğen</button>
+              <div className="author-post-actions">
+                <button type="button" className="author-post-comment-toggle" onClick={() => togglePostComments(post.id)} aria-expanded={Boolean(postCommentsOpen[post.id])}>
+                  <span aria-hidden="true">◌</span> {postCommentsOpen[post.id] ? 'Yorumları gizle' : 'Yorum yap / yorumları gör'}
+                  {Object.prototype.hasOwnProperty.call(postComments, post.id) && <span className="author-post-comment-count">{postComments[post.id].length}</span>}
+                </button>
+              </div>
+              {postCommentsOpen[post.id] && <section className="author-post-comments" aria-label="Paylaşım yorumları">
+                {(postComments[post.id] || []).length ? <div className="author-post-comment-list">
+                  {postComments[post.id].map(comment => <article className="author-post-comment" key={comment.id}>
+                    {comment.avatar_url ? <img src={comment.avatar_url} alt="" /> : <span className="author-post-comment-avatar">{(comment.author_name || 'Y').slice(0,1).toLocaleUpperCase('tr-TR')}</span>}
+                    <div className="author-post-comment-body"><div><strong>{comment.author_name || 'Yazar'}</strong><small>{new Date(comment.created_at).toLocaleDateString('tr-TR',{day:'numeric',month:'short',year:'numeric'})}</small></div><p>{comment.body}</p></div>
+                    {comment.author_id === userId && <button type="button" className="author-post-comment-delete" onClick={() => deletePostComment(post.id, comment.id)} aria-label="Yorumu sil">×</button>}
+                  </article>)}
+                </div> : <p className="author-post-comments-empty">Henüz yorum yok. İlk yorumu sen yaz.</p>}
+                <form className="author-post-comment-form" onSubmit={event => createPostComment(event, post.id)}>
+                  <textarea rows={2} maxLength={1000} value={postCommentDrafts[post.id] || ''} onChange={event => setPostCommentDrafts(current => ({ ...current, [post.id]: event.target.value }))} placeholder="Bu paylaşım hakkında ne düşünüyorsun?"/>
+                  <div><small>{(postCommentDrafts[post.id] || '').length}/1000</small><button type="submit" className="button" disabled={Boolean(postCommentBusy[post.id]) || !(postCommentDrafts[post.id] || '').trim()}>{postCommentBusy[post.id] ? 'Gönderiliyor…' : 'Yorumu gönder'}</button></div>
+                </form>
+              </section>}
           </article>) : <div className="author-post-empty"><span>✧</span><strong>Akış henüz sessiz.</strong><p>Topluluğun ilk paylaşımını sen yapabilirsin.</p></div>}</div>
         </section> : view === 'home' ? <section className="home-page">
           <div className="home-welcome">

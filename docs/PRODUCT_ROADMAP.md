@@ -20,6 +20,11 @@ Bu belge ürün kararlarının ve uygulama sırasının tek referansıdır. Tama
 - [x] GitHub Actions üretim derlemesi
 
 ## Aşama 1 — Hikâye ve bölüm mimarisi
+- [x] Hikâye oluştururken yazım biçimi seçimi için veri alanları (ortak / paralel / kelime zinciri)
+- [x] Paralel yazım için bir veya iki tema ve görünürlük politikası ayarları
+- [x] Kelime zinciri için tur kelimesi ve süre ayarları
+- [ ] Paralel yazımda her katılımcıya özel gizli hikâye alanı ve teslim/açıklama akışı
+- [ ] Kelime zincirinde sunucu kontrollü sıra, tur kilidi, kelime sayısı doğrulaması ve canlı görünüm
 - [x] Kitap, hikâye, bölüm ve hikâye üyeliği tabloları
 - [x] Hikâye kapsamlı davet token'ları ve davet redeem RPC'si
 - [x] Üye yazarların kendi hikâyelerini oluşturması

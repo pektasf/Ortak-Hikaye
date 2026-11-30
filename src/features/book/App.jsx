@@ -13,6 +13,7 @@ import '../../styles/tokens.css';
 import '../../styles/home-landing.css';
 import '../../styles/reader-experience.css';
 import '../../styles/reader-book-flow.css';
+import '../../styles/story-writing-modes.css';
 import { findReaderAuthorBlock, findReaderParagraphOffset, getReaderParagraphCredits } from './reader-attribution.js';
 import { normalizeWriterPaste } from './writer-input.js';
 import { readWriterCanvasBlocks, validateWriterBlockOwnership, mergeProtectedBlocksForDraft } from './writer-blocks.js';
@@ -187,6 +188,11 @@ export default function App() {
   const [newStoryTitle, setNewStoryTitle] = useState('');
   const [newStoryDescription, setNewStoryDescription] = useState('');
   const [newStoryTheme, setNewStoryTheme] = useState('');
+  const [newStorySecondaryTheme, setNewStorySecondaryTheme] = useState('');
+  const [newStoryMode, setNewStoryMode] = useState('collaborative');
+  const [newStoryWordsPerTurn, setNewStoryWordsPerTurn] = useState(50);
+  const [newStoryTurnDuration, setNewStoryTurnDuration] = useState(300);
+  const [newStoryRevealPolicy, setNewStoryRevealPolicy] = useState('after_all_submitted');
   const [newStoryTargetWords, setNewStoryTargetWords] = useState(0);
   const [newChapterTitle, setNewChapterTitle] = useState('');
   const [storyBusy, setStoryBusy] = useState(false);
@@ -435,7 +441,7 @@ export default function App() {
     if (!supabase || !session || !authorized) return;
     const [bookResult, storyResult] = await Promise.all([
       supabase.from('books').select('*').limit(1).maybeSingle(),
-      supabase.from('stories').select('id,title,description,theme,status,owner_id,target_words,created_at,updated_at').order('updated_at', { ascending: false })
+      supabase.from('stories').select('id,title,description,theme,secondary_theme,writing_mode,words_per_turn,turn_duration_seconds,parallel_reveal_policy,status,owner_id,target_words,created_at,updated_at').order('updated_at', { ascending: false })
     ]);
     if (bookResult.error) setNotice('Kitap bilgisi yüklenemedi: ' + bookResult.error.message);
     else if (bookResult.data) setBook(bookResult.data);
@@ -736,6 +742,13 @@ export default function App() {
       setStoryBusy(false);
       return;
     }
+    const wordsPerTurn = Number(newStoryWordsPerTurn);
+    const turnDuration = Number(newStoryTurnDuration);
+    if (!Number.isInteger(wordsPerTurn) || wordsPerTurn < 1 || wordsPerTurn > 500 || !Number.isInteger(turnDuration) || turnDuration < 30 || turnDuration > 3600) {
+      setNotice('Kelime zinciri için tur kelimesi 1–500, süre 30–3600 saniye arasında olmalı.');
+      setStoryBusy(false);
+      return;
+    }
     const { data, error } = await supabase.rpc('create_story', {
       p_book_id: book.id, p_title: newStoryTitle.trim(),
       p_description: newStoryDescription.trim()
@@ -743,7 +756,10 @@ export default function App() {
     if (error) setNotice('Hikâye oluşturulamadı: ' + error.message);
     else {
       const { data: configured, error: configError } = await supabase.from('stories').update({
-        theme: newStoryTheme.trim(), target_words: targetWords
+        theme: newStoryTheme.trim(), secondary_theme: newStorySecondaryTheme.trim(),
+        writing_mode: newStoryMode, words_per_turn: wordsPerTurn,
+        turn_duration_seconds: turnDuration, parallel_reveal_policy: newStoryRevealPolicy,
+        target_words: targetWords
       }).eq('id', data.id).select().single();
       const createdStory = configError ? data : configured;
       setStories(items => [createdStory, ...items]);
@@ -751,8 +767,13 @@ export default function App() {
       setNewStoryTitle('');
       setNewStoryDescription('');
       setNewStoryTheme('');
+      setNewStorySecondaryTheme('');
+      setNewStoryMode('collaborative');
+      setNewStoryWordsPerTurn(50);
+      setNewStoryTurnDuration(300);
+      setNewStoryRevealPolicy('after_all_submitted');
       setNewStoryTargetWords(0);
-      setNotice(configError ? 'Hikâye oluşturuldu ancak tema ve kelime ayarları kaydedilemedi: ' + configError.message : 'Hikâyen oluşturuldu. Tema ve kelime sınırı kaydedildi. İlk bölümünü ekleyebilirsin.');
+      setNotice(configError ? 'Hikâye oluşturuldu ancak yazım biçimi ayarları kaydedilemedi: ' + configError.message : 'Hikâyen oluşturuldu. Yazım biçimi ve kuralları kaydedildi.');
     }
     setStoryBusy(false);
   }
@@ -1449,7 +1470,14 @@ export default function App() {
               <form onSubmit={createStory}>
                 <input required maxLength={120} value={newStoryTitle} onChange={e => setNewStoryTitle(e.target.value)} placeholder="Hikâyenin adı" aria-label="Yeni hikâye adı"/>
                 <textarea rows={2} maxLength={600} value={newStoryDescription} onChange={e => setNewStoryDescription(e.target.value)} placeholder="Kısa açıklama (isteğe bağlı)" aria-label="Hikâye açıklaması"/>
-                <textarea rows={2} maxLength={1200} value={newStoryTheme} onChange={e => setNewStoryTheme(e.target.value)} placeholder="Konu / tema / hikâyenin dünyası (isteğe bağlı)" aria-label="Hikâye konusu ve teması"/>
+                <fieldset className="story-mode-picker">
+                  <legend>Yazım biçimini seç</legend>
+                  <button type="button" className={'story-mode-option' + (newStoryMode === 'collaborative' ? ' is-selected' : '')} aria-pressed={newStoryMode === 'collaborative'} onClick={() => setNewStoryMode('collaborative')}><span className="story-mode-icon">✎</span><strong>Ortak hikâye</strong><small>Herkes aynı hikâyeyi birlikte yazar.</small></button>
+                  <button type="button" className={'story-mode-option' + (newStoryMode === 'parallel' ? ' is-selected' : '')} aria-pressed={newStoryMode === 'parallel'} onClick={() => setNewStoryMode('parallel')}><span className="story-mode-icon">▤</span><strong>Aynı tema, ayrı hikâyeler</strong><small>Herkes kendi metnini yazar; yazım sırasında diğerleri görmez.</small></button>
+                  <button type="button" className={'story-mode-option' + (newStoryMode === 'word_chain' ? ' is-selected' : '')} aria-pressed={newStoryMode === 'word_chain'} onClick={() => setNewStoryMode('word_chain')}><span className="story-mode-icon">↝</span><strong>Canlı kelime zinciri</strong><small>Sırayla belirlenen kelime kadar yazılır; herkes canlı izler.</small></button>
+                </fieldset>
+                {newStoryMode === 'parallel' ? <div className="story-mode-fields"><label>Birinci tema / konu<textarea rows={2} maxLength={1200} value={newStoryTheme} onChange={e => setNewStoryTheme(e.target.value)} placeholder="Örn. Bir şehrin son gecesi"/></label><label>İkinci tema / konu (isteğe bağlı)<textarea rows={2} maxLength={1200} value={newStorySecondaryTheme} onChange={e => setNewStorySecondaryTheme(e.target.value)} placeholder="Örn. Aynı gecenin başka bir şehirdeki yankısı"/></label><label>Hikâyeler ne zaman görünür olsun?<select value={newStoryRevealPolicy} onChange={e => setNewStoryRevealPolicy(e.target.value)}><option value="after_all_submitted">Herkes tamamlayınca</option><option value="owner_manual">Yönetici açıklayınca</option></select></label></div> : <label className="story-mode-theme">{newStoryMode === 'word_chain' ? 'Başlangıç konusu / teması' : 'Konu / tema / hikâyenin dünyası'}<textarea rows={2} maxLength={1200} value={newStoryTheme} onChange={e => setNewStoryTheme(e.target.value)} placeholder="Hikâyenin dünyasını veya başlangıç fikrini yaz"/></label>}
+                {newStoryMode === 'word_chain' && <div className="story-mode-fields story-chain-fields"><label>Her turda yazılacak kelime<input type="number" min="1" max="500" step="1" value={newStoryWordsPerTurn} onChange={e => setNewStoryWordsPerTurn(e.target.value)}/><small>1–500 kelime</small></label><label>Tur süresi (saniye)<input type="number" min="30" max="3600" step="30" value={newStoryTurnDuration} onChange={e => setNewStoryTurnDuration(e.target.value)}/><small>30 saniye–60 dakika</small></label></div>}
                 <label className="story-create-limit">Hikâye kelime sınırı <input type="number" min="0" max="1000000" step="100" value={newStoryTargetWords} onChange={e => setNewStoryTargetWords(e.target.value)}/><small>0 = sınırsız</small></label>
                 <button className="button full" disabled={storyBusy || !newStoryTitle.trim() || !book?.id}>{storyBusy ? 'Oluşturuluyor…' : '+ Hikâye oluştur'}</button>
               </form>
@@ -1459,8 +1487,8 @@ export default function App() {
           <section className="workspace-main">
             {activeStory ? <>
               <div className="story-heading">
-                <div><span className="eyebrow">SEÇİLİ HİKÂYE</span>{isStoryOwner ? <form className="story-title-edit" onSubmit={saveStoryTitle}><input aria-label="Hikâye adı" maxLength={120} value={storyTitleDraft} onChange={e=>setStoryTitleDraft(e.target.value)} /><button className="button light" disabled={storyTitleBusy || !storyTitleDraft.trim() || storyTitleDraft.trim()===activeStory.title}>{storyTitleBusy?'Kaydediliyor…':'Adı kaydet'}</button></form> : <h2>{activeStory.title}</h2>}<p>{activeStory.description || 'Bu hikâyenin dünyası henüz tanımlanmadı.'}</p>{activeStory.theme && <div className="story-theme-callout"><small>HİKÂYENİN KONUSU / TEMASI</small><p>{activeStory.theme}</p></div>}</div>
-                <div className="story-heading-actions"><span className="story-word-meter">{chapters.reduce((n,c)=>n+words(c.content||''),0).toLocaleString('tr-TR')} / {Number(activeStory.target_words ?? 0) > 0 ? Number(activeStory.target_words).toLocaleString('tr-TR') + ' kelime' : 'Sınırsız'}</span><button className="button light" onClick={()=>{setReadingIndex(0);setReaderPageIndex(0);setView('reader');}}>Kitabı oku</button><span className={'status-pill ' + activeStory.status}>{activeStory.status === 'published' ? 'Yayında' : activeStory.status === 'archived' ? 'Arşiv' : 'Taslak'}</span><button className="button light" disabled={storyBusy} onClick={() => makeStoryInvite(activeStory.id)}>Davet bağlantısı</button>{isStoryOwner && <button className="button light danger-button" disabled={storyBusy} onClick={deleteStory}>Hikâyeyi sil</button>}</div>
+                <div><span className="eyebrow">SEÇİLİ HİKÂYE</span>{isStoryOwner ? <form className="story-title-edit" onSubmit={saveStoryTitle}><input aria-label="Hikâye adı" maxLength={120} value={storyTitleDraft} onChange={e=>setStoryTitleDraft(e.target.value)} /><button className="button light" disabled={storyTitleBusy || !storyTitleDraft.trim() || storyTitleDraft.trim()===activeStory.title}>{storyTitleBusy?'Kaydediliyor…':'Adı kaydet'}</button></form> : <h2>{activeStory.title}</h2>}<p>{activeStory.description || 'Bu hikâyenin dünyası henüz tanımlanmadı.'}</p>{activeStory.theme && <div className="story-theme-callout"><small>{activeStory.writing_mode === 'parallel' ? 'ORTAK YAZIM TEMALARI' : 'HİKÂYENİN KONUSU / TEMASI'}</small><p>{activeStory.theme}</p>{activeStory.writing_mode === 'parallel' && activeStory.secondary_theme && <p>{activeStory.secondary_theme}</p>}</div>}</div>
+                <div className="story-heading-actions"><span className={'story-mode-badge mode-' + (activeStory.writing_mode || 'collaborative')}>{activeStory.writing_mode === 'parallel' ? 'Aynı tema · ayrı hikâyeler' : activeStory.writing_mode === 'word_chain' ? 'Canlı kelime zinciri' : 'Ortak hikâye'}</span><span className="story-word-meter">{chapters.reduce((n,c)=>n+words(c.content||''),0).toLocaleString('tr-TR')} / {Number(activeStory.target_words ?? 0) > 0 ? Number(activeStory.target_words).toLocaleString('tr-TR') + ' kelime' : 'Sınırsız'}</span><button className="button light" onClick={()=>{setReadingIndex(0);setReaderPageIndex(0);setView('reader');}}>Kitabı oku</button><span className={'status-pill ' + activeStory.status}>{activeStory.status === 'published' ? 'Yayında' : activeStory.status === 'archived' ? 'Arşiv' : 'Taslak'}</span><button className="button light" disabled={storyBusy} onClick={() => makeStoryInvite(activeStory.id)}>Davet bağlantısı</button>{isStoryOwner && <button className="button light danger-button" disabled={storyBusy} onClick={deleteStory}>Hikâyeyi sil</button>}</div>
               </div>
 
               {isStoryOwner && <form className="story-target-control story-settings-form" onSubmit={saveStorySettings}>

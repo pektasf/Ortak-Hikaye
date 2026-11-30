@@ -718,7 +718,7 @@ export default function App() {
   }, [activeStory?.id, activeStory?.title, activeStory?.theme, activeStory?.description, activeStory?.target_words, activeStory?.writing_mode, activeStory?.words_per_turn, activeStory?.turn_duration_seconds, activeStory?.required_phrase]);
 
   useEffect(() => {
-    if (!activeStory || activeStory.writing_mode !== 'word_chain') {
+    if (!activeStory) {
       setWordChainMembers([]); setWordChainOrder([]); setWordChainStatus(null); return;
     }
     let alive = true;
@@ -736,9 +736,11 @@ export default function App() {
       const saved = (orderRows || []).map(row => row.user_id);
       const ordered = [...saved, ...members.map(member => member.user_id).filter(id => !saved.includes(id))];
       setWordChainOrder(ordered);
-      const { data: status, error: statusError } = await supabase.rpc('get_word_chain_status', { p_story_id: activeStory.id });
-      if (!alive) return;
-      if (!statusError) setWordChainStatus(status);
+      if (activeStory.writing_mode === 'word_chain') {
+        const { data: status, error: statusError } = await supabase.rpc('get_word_chain_status', { p_story_id: activeStory.id });
+        if (!alive) return;
+        if (!statusError) setWordChainStatus(status);
+      } else setWordChainStatus(null);
     })();
     return () => { alive = false; };
   }, [activeStory?.id, activeStory?.writing_mode, stories.length]);

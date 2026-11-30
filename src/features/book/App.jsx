@@ -1332,17 +1332,17 @@ export default function App() {
             </article> : <div className={'reader-spread' + (readerTurn ? ' turning-' + readerTurn : '')}>
               <article className="reader-page-sheet page-left">
                 <span className="reader-page-kicker">{readerPageIndex === 0 ? readerChapter.title : 'ORTAK ROMAN'}{readerChapter.status!=='published'?' · ÇALIŞMA NÜSHASI':''}</span>
-                <div className="reader-page-prose" ref={readerPageMeasureRef}>{(readerPages[readerPageIndex] || '').split(/\n\s*\n/).filter(Boolean).map((paragraph,index)=>renderReaderParagraph(paragraph, readerParagraphBlocks, sentenceHighlights, 'left-'+index))}</div>
+                <div className="reader-page-prose" ref={readerPageMeasureRef}>{(readerPages[readerPageIndex] || []).map((paragraph,index)=>renderReaderParagraph(paragraph.content, readerParagraphBlocks, sentenceHighlights, 'left-'+index, paragraph.blockId, paragraph.blockOffset))}</div>
                 <span className="reader-page-number">{readerPageIndex+1}</span>
               </article>
               <article className="reader-page-sheet page-right" aria-label={readerPages[readerPageIndex+1] ? 'Sağ sayfa' : 'Boş sayfa'}>
                 {readerPages[readerPageIndex+1] && <>
                   <span className="reader-page-kicker">{readerChapter.title}</span>
-                  <div className="reader-page-prose">{readerPages[readerPageIndex+1].split(/\n\s*\n/).filter(Boolean).map((paragraph,index)=>renderReaderParagraph(paragraph, readerParagraphBlocks, sentenceHighlights, 'right-'+index))}</div>
+                  <div className="reader-page-prose">{readerPages[readerPageIndex+1].map((paragraph,index)=>renderReaderParagraph(paragraph.content, readerParagraphBlocks, sentenceHighlights, 'right-'+index, paragraph.blockId, paragraph.blockOffset))}</div>
                   <span className="reader-page-number">{readerPageIndex+2}</span>
                 </>}
               </article>
-              {readerTurn && <div className={'page-flip-overlay ' + readerTurn}><div className="page-flip-front"><span>{readerChapter.title}</span><p>{(readerPages[readerTurn==='forward'?readerPageIndex+1:readerPageIndex] || '').slice(0,450)}</p></div><div className="page-flip-back"></div></div>}
+              {readerTurn && <div className={'page-flip-overlay ' + readerTurn}><div className="page-flip-front"><span>{readerChapter.title}</span><p>{(readerPages[readerTurn==='forward'?readerPageIndex+1:readerPageIndex] || []).map(paragraph=>paragraph.content).join('\n\n').slice(0,450)}</p></div><div className="page-flip-back"></div></div>}
             </div>}
             <div className="reader-controls">
               <button className="button light" disabled={readingIndex===0 && readerPageIndex===0} onClick={()=>{if(effectiveReaderLayout!=='scroll' && readerPageIndex>0)turnBookPage(-1);else if(readingIndex>0){setReadingIndex(i=>i-1);setReaderPageIndex(0);}}}>← Önceki</button>

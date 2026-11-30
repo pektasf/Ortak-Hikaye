@@ -1826,7 +1826,7 @@ export default function App() {
             <button type="button" className="reader-back-cover-button" onClick={() => { const root = document.querySelector('.reader-page'); const top = root ? root.getBoundingClientRect().top + window.scrollY : window.scrollY; setReaderCoverOpen(false); requestAnimationFrame(() => window.scrollTo(0, top)); }}>← Kapağa dön</button>
           </>}
           </div>
-        </section>        {view === 'feed' ? <section className="community-feed-page">
+        </section> : view === 'feed' ? <section className="community-feed-page">
           <div className="community-feed-heading"><span className="eyebrow">ORTAK ROMAN TOPLULUĞU</span><h1>Yazarların dünyasından.</h1><p>Okuduklarını, düşündüklerini ve yazma yolculuğundan küçük parçaları paylaş.</p></div>
           <form className="author-post-composer feed-composer" onSubmit={createAuthorPost}>
             <label htmlFor="feed-post-content">Bugün ne paylaşmak istersin?</label>

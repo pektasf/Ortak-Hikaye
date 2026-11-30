@@ -71,10 +71,8 @@ function renderReaderParagraph(content, blocks, highlights, key, sourceBlockId =
   const block = sourceBlockId
     ? blocks.find(item => item.id === sourceBlockId) || null
     : findReaderAuthorBlock(content, blocks);
-  const credits = block ? {
-    authorName: block.author_id ? (block.author_name || 'Yazar') : null,
-    editorName: block.updated_by && block.updated_by !== block.author_id ? (block.editor_name || 'Yazar') : null
-  } : getReaderParagraphCredits(content, blocks);
+  const fallbackCredits = block ? null : getReaderParagraphCredits(content, blocks);
+  const authorName = block ? (block.author_id ? (block.author_name || 'Yazar') : null) : (fallbackCredits?.authorName || null);
   const blockOffset = Number.isInteger(sourceBlockOffset)
     ? sourceBlockOffset
     : block ? findReaderParagraphOffset(content, block.content) : 0;
@@ -83,9 +81,8 @@ function renderReaderParagraph(content, blocks, highlights, key, sourceBlockId =
       <p className="reader-attributed-text" data-block-id={block?.id || undefined} data-block-offset={blockOffset}>
         {renderReaderHighlightedText(content, block?.id, blockOffset, highlights)}
       </p>
-      {credits && (credits.authorName || credits.editorName) && <div className="reader-paragraph-credits" aria-label="Paragraf katkı bilgisi">
-        {credits.authorName && <span className="reader-paragraph-credit"><small>YAZAR</small><strong title={credits.authorName}>{credits.authorName}</strong></span>}
-        {credits.editorName && <span className="reader-paragraph-credit"><small>SON DÜZENLEYEN</small><strong title={credits.editorName}>{credits.editorName}</strong></span>}
+      {authorName && <div className="reader-paragraph-credits" aria-label="Paragraf yazarı">
+        <span className="reader-paragraph-credit"><small>YAZAR</small><strong title={authorName}>{authorName}</strong></span>
       </div>}
     </div>
   );
@@ -111,14 +108,10 @@ function measureBookPages(value, element, authorBlocks = []) {
  const makeParagraph=(text,block)=>{
   const group=document.createElement('div');group.className='reader-paragraph-group';
   const p=document.createElement('p');p.className='reader-attributed-text';p.textContent=text;group.appendChild(p);
-  const credits=block ? {
-   authorName:block.author_id?(block.author_name||'Yazar'):null,
-   editorName:block.updated_by&&block.updated_by!==block.author_id?(block.editor_name||'Yazar'):null
-  } : null;
-  if(credits&&(credits.authorName||credits.editorName)){
+  const authorName=block?.author_id?(block.author_name||'Yazar'):null;
+  if(authorName){
    const meta=document.createElement('div');meta.className='reader-paragraph-credits';
-   if(credits.authorName){const item=document.createElement('span');item.className='reader-paragraph-credit';const label=document.createElement('small');label.textContent='YAZAR';const name=document.createElement('strong');name.textContent=credits.authorName;item.append(label,name);meta.appendChild(item);}
-   if(credits.editorName){const item=document.createElement('span');item.className='reader-paragraph-credit';const label=document.createElement('small');label.textContent='SON DÜZENLEYEN';const name=document.createElement('strong');name.textContent=credits.editorName;item.append(label,name);meta.appendChild(item);}
+   const item=document.createElement('span');item.className='reader-paragraph-credit';const label=document.createElement('small');label.textContent='YAZAR';const name=document.createElement('strong');name.textContent=authorName;item.append(label,name);meta.appendChild(item);
    group.appendChild(meta);
   }
   return group;

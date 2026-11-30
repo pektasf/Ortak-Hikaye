@@ -1,14 +1,7 @@
 /* Gemini reference-inspired editorial dashboard. Production data and behavior remain in React/Supabase. */
-:root{
- --g-paper:#fbfaf0;--g-paper-2:#f4f1e5;--g-card:#f7f4e9;--g-ink:#24221e;
- --g-muted:#777366;--g-line:#e6e1d2;--g-orange:#c65f37;--g-orange-dark:#a94d2d;
- --g-gold:#d9a23b;--g-teal:#387c78;--g-shadow:0 12px 32px rgba(48,39,25,.07);
- --g-display:'Cormorant Garamond',Georgia,serif;--g-reading:'Crimson Pro',Georgia,serif;
- --g-ui:'Inter',Arial,sans-serif;--g-mono:'JetBrains Mono',monospace;
-}
+/* Palette and typography tokens are centralized in tokens.css. */
 html,body,#root{min-height:100%;background:var(--g-paper)}
 body{color:var(--g-ink);font-family:var(--g-ui);background-image:radial-gradient(rgba(68,59,42,.07) .65px,transparent .65px);background-size:17px 17px}
-html.dark{--g-paper:#17171d;--g-paper-2:#20202a;--g-card:#24242e;--g-ink:#eee9df;--g-muted:#aaa496;--g-line:#393744;--g-orange:#e27a4e;--g-orange-dark:#f08b60;--g-gold:#e4b34f;--g-teal:#70aaa4;--g-shadow:0 12px 34px rgba(0,0,0,.22)}
 html.dark body{background-image:radial-gradient(rgba(240,232,216,.04) .65px,transparent .65px)}
 .app-shell{min-height:100vh;background:transparent;color:var(--g-ink)}
 .topbar{

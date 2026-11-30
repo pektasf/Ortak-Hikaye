@@ -102,6 +102,8 @@ function measureBookPages(value, element, authorBlocks = []) {
  if(!paragraphs.length||!element||!element.clientWidth||!element.clientHeight)return [];
  const probe=element.cloneNode(false),rect=element.getBoundingClientRect();
  Object.assign(probe.style,{position:'fixed',left:'-10000px',top:'0',visibility:'hidden',display:'block',width:rect.width+'px',height:element.clientHeight+'px',overflow:'hidden',contain:'layout style paint',pointerEvents:'none'});
+ const inheritedReaderFontSize=window.getComputedStyle(element).getPropertyValue('--reader-font-size').trim()||window.getComputedStyle(element).fontSize;
+ if(inheritedReaderFontSize)probe.style.setProperty('--reader-font-size',inheritedReaderFontSize);
  document.body.appendChild(probe);
  const makeParagraph=(text,block)=>{
   const group=document.createElement('div');group.className='reader-paragraph-group';

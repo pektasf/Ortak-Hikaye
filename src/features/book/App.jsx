@@ -742,7 +742,12 @@ export default function App() {
         if (!statusError) setWordChainStatus(status);
       } else setWordChainStatus(null);
     })();
-    return () => { alive = false; };
+    const channel = supabase.channel('word-chain-' + activeStory.id)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'word_chain_state', filter: 'story_id=eq.' + activeStory.id }, async () => {
+        const { data } = await supabase.rpc('get_word_chain_status', { p_story_id: activeStory.id });
+        if (alive && data) setWordChainStatus(data);
+      }).subscribe();
+    return () => { alive = false; supabase.removeChannel(channel); };
   }, [activeStory?.id, activeStory?.writing_mode, stories.length]);
 
   useEffect(() => {

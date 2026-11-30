@@ -214,6 +214,16 @@ export default function App() {
   const [postCommentDrafts, setPostCommentDrafts] = useState({});
   const [postCommentBusy, setPostCommentBusy] = useState({});
   const [postContent, setPostContent] = useState('');
+  const [postType, setPostType] = useState('text');
+  const [postMediaFiles, setPostMediaFiles] = useState([]);
+  const [postPollQuestion, setPostPollQuestion] = useState('');
+  const [postPollOptions, setPostPollOptions] = useState(['', '']);
+  const [postPollMultiple, setPostPollMultiple] = useState(false);
+  const [postPollDuration, setPostPollDuration] = useState('7d');
+  const [postQuoteTitle, setPostQuoteTitle] = useState('');
+  const [postQuoteAuthor, setPostQuoteAuthor] = useState('');
+  const [pollSelections, setPollSelections] = useState({});
+  const [pollBusy, setPollBusy] = useState({});
   const [postBusy, setPostBusy] = useState(false);
   const [profileBusy, setProfileBusy] = useState(false);
   const [discoverAuthors, setDiscoverAuthors] = useState([]);
@@ -1035,6 +1045,7 @@ export default function App() {
       setProfileAvatarFile(null); setProfileCoverFile(null);
       setAuthorPosts(posts || []);
       if (postsError) setNotice('Profil paylaşımları yüklenemedi: ' + postsError.message);
+      setPostType('text');
       setView('profile');
     }
     setProfileBusy(false);
@@ -1059,7 +1070,7 @@ export default function App() {
   }
 
   async function loadAuthorPosts(authorId = null) {
-    const { data, error } = await supabase.rpc('get_author_feed', { p_author_id: authorId, p_limit: 60 });
+    const { data, error } = await supabase.rpc('get_rich_author_feed', { p_author_id: authorId, p_limit: 60 });
     if (error) { setNotice('Akış yüklenemedi: ' + error.message); return []; }
     if (authorId) setAuthorPosts(data || []); else setFeedPosts(data || []);
     return data || [];
@@ -1113,20 +1124,169 @@ export default function App() {
     } finally { setProfileBusy(false); }
   }
 
+  function handlePostMediaChange(event) {
+    const selected = Array.from(event.target.files || []);
+    if (selected.length > 8) {
+      setNotice('Bir paylaşımda en fazla 8 fotoğraf ekleyebilirsin.');
+      event.target.value = '';
+      return;
+    }
+    const invalid = selected.find(file => !['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 8 * 1024 * 1024);
+    if (invalid) {
+      setNotice('Fotoğraflar JPG, PNG veya WebP olmalı ve her biri 8 MB boyutunu aşmamalı.');
+      event.target.value = '';
+      return;
+    }
+    setPostMediaFiles(current => {
+      current.forEach(item => URL.revokeObjectURL(item.preview));
+      return selected.map(file => ({ file, preview: URL.createObjectURL(file) }));
+    });
+    event.target.value = '';
+  }
+
+  function resetPostComposer() {
+    postMediaFiles.forEach(item => URL.revokeObjectURL(item.preview));
+    setPostContent('');
+    setPostType('text');
+    setPostMediaFiles([]);
+    setPostPollQuestion('');
+    setPostPollOptions(['', '']);
+    setPostPollMultiple(false);
+    setPostPollDuration('7d');
+    setPostQuoteTitle('');
+    setPostQuoteAuthor('');
+  }
+
   async function createAuthorPost(event) {
     event.preventDefault();
     const body = postContent.trim();
-    if (!body || body.length > 2000) return;
-    setPostBusy(true);
-    const { error } = await supabase.from('author_posts').insert({ author_id: userId, body });
-    if (error) setNotice('Paylaşım yapılamadı: ' + error.message);
-    else {
-      setPostContent('');
-      await loadAuthorPosts(publicProfileId === userId ? userId : null);
-      await loadAuthorPosts(null);
-      setNotice('Paylaşımın akışta yayımlandı.');
+    const options = postPollOptions.map(value => value.trim()).filter(Boolean);
+    if (postBusy) return;
+    if (postType === 'text' && !body) return;
+    if (postType === 'quote' && !body) return;
+    if (postType === 'photo' && !postMediaFiles.length) {
+      setNotice('Fotoğraf paylaşmak için en az bir görsel ekle.');
+      return;
     }
-    setPostBusy(false);
+    if (postType === 'poll' && (!postPollQuestion.trim() || options.length < 2 || options.length > 8)) {
+      setNotice('Anket için bir soru ve 2–8 geçerli seçenek eklemelisin.');
+      return;
+    }
+    if (body.length > 5000 || postPollQuestion.length > 240 || options.some(option => option.length > 100)) {
+      setNotice('Paylaşım metni veya anket seçenekleri izin verilen uzunluğu aşıyor.');
+      return;
+    }
+    setPostBusy(true);
+    const uploaded = [];
+    let createdPostId = null;
+    try {
+      if (postType === 'photo') {
+        for (let index = 0; index < postMediaFiles.length; index += 1) {
+          const file = postMediaFiles[index].file;
+          const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '-').slice(-80);
+          const path = userId + '/' + Date.now() + '-' + index + '-' + safeName;
+          const { error: uploadError } = await supabase.storage.from('post-media').upload(path, file, { upsert: false, contentType: file.type });
+          if (uploadError) throw uploadError;
+          uploaded.push({
+            storage_path: path,
+            public_url: supabase.storage.from('post-media').getPublicUrl(path).data.publicUrl,
+            sort_order: index
+          });
+        }
+      }
+      const { data: post, error: postError } = await supabase.from('author_posts').insert({
+        author_id: userId,
+        body,
+        post_type: postType,
+        quote_title: postType === 'quote' ? postQuoteTitle.trim() || null : null,
+        quote_author: postType === 'quote' ? postQuoteAuthor.trim() || null : null
+      }).select('id').single();
+      if (postError) throw postError;
+      createdPostId = post.id;
+      if (uploaded.length) {
+        const { error: mediaError } = await supabase.from('author_post_media').insert(
+          uploaded.map(item => ({ ...item, post_id: createdPostId, author_id: userId }))
+        );
+        if (mediaError) throw mediaError;
+      }
+      if (postType === 'poll') {
+        const durationHours = postPollDuration === '24h' ? 24 : postPollDuration === '3d' ? 72 : postPollDuration === '7d' ? 168 : null;
+        const endsAt = durationHours ? new Date(Date.now() + durationHours * 60 * 60 * 1000).toISOString() : null;
+        const { data: poll, error: pollError } = await supabase.from('author_polls').insert({
+          post_id: createdPostId,
+          question: postPollQuestion.trim(),
+          allow_multiple: postPollMultiple,
+          ends_at: endsAt
+        }).select('id').single();
+        if (pollError) throw pollError;
+        const { error: optionsError } = await supabase.from('author_poll_options').insert(
+          options.map((label, index) => ({ poll_id: poll.id, label, sort_order: index }))
+        );
+        if (optionsError) throw optionsError;
+      }
+      resetPostComposer();
+      await loadAuthorPosts(null);
+      if (view === 'profile' && publicProfileId) await loadAuthorPosts(publicProfileId);
+      setNotice('Paylaşımın akışta yayımlandı.');
+    } catch (error) {
+      if (createdPostId) await supabase.from('author_posts').delete().eq('id', createdPostId).eq('author_id', userId);
+      if (uploaded.length) await supabase.storage.from('post-media').remove(uploaded.map(item => item.storage_path));
+      setNotice('Paylaşım yapılamadı: ' + (error?.message || 'Beklenmeyen hata'));
+    } finally {
+      setPostBusy(false);
+    }
+  }
+
+  async function submitPollVote(post) {
+    const poll = post.poll;
+    const selected = pollSelections[post.id] || [];
+    if (!poll?.id || !selected.length || pollBusy[post.id] || poll.has_voted || poll.is_closed) return;
+    setPollBusy(current => ({ ...current, [post.id]: true }));
+    const { error } = await supabase.rpc('set_author_poll_votes', { p_poll_id: poll.id, p_option_ids: selected });
+    if (error) setNotice('Oyun kaydedilemedi: ' + error.message);
+    else {
+      setPollSelections(current => ({ ...current, [post.id]: [] }));
+      await loadAuthorPosts(view === 'profile' ? publicProfileId : null);
+      setNotice('Oyun kaydedildi.');
+    }
+    setPollBusy(current => ({ ...current, [post.id]: false }));
+  }
+
+  function renderPostContent(post) {
+    const media = Array.isArray(post.media) ? post.media : [];
+    const poll = post.poll && typeof post.poll === 'object' ? post.poll : null;
+    const selected = poll ? (pollSelections[post.id] || poll.my_option_ids || []) : [];
+    const showResults = Boolean(poll?.has_voted || poll?.is_closed);
+    return <>
+      {post.post_type === 'quote' ? <blockquote className="author-post-quote">
+        <p>{post.body}</p>
+        {(post.quote_title || post.quote_author) && <cite>{[post.quote_title, post.quote_author].filter(Boolean).join(' · ')}</cite>}
+      </blockquote> : post.body ? <p className="author-post-body">{post.body}</p> : null}
+      {media.length > 0 && <div className={'author-post-gallery gallery-count-' + Math.min(media.length, 4)}>
+        {media.map((item, index) => <a key={item.id || item.storage_path || index} href={item.public_url} target="_blank" rel="noreferrer" aria-label={'Fotoğrafı yeni sekmede aç, ' + (index + 1)}>
+          <img src={item.public_url} alt={'Paylaşılan fotoğraf ' + (index + 1)} loading="lazy"/>
+        </a>)}
+      </div>}
+      {poll && <section className="author-poll-card" aria-label="Anket">
+        <div className="author-poll-heading"><span className="eyebrow">TOPLULUK ANKETİ</span><h3>{poll.question}</h3><p>{poll.total_votes} oy · {poll.is_closed ? 'Anket sona erdi' : poll.ends_at ? 'Bitiş: ' + new Date(poll.ends_at).toLocaleDateString('tr-TR') : 'Süresiz'}</p></div>
+        <div className="author-poll-options">
+          {(poll.options || []).map(option => {
+            const percentage = poll.total_votes ? Math.round((Number(option.votes || 0) / Number(poll.total_votes)) * 100) : 0;
+            return <label className={'author-poll-option' + (showResults ? ' has-results' : '')} key={option.id}>
+              {!showResults && <input type={poll.allow_multiple ? 'checkbox' : 'radio'} name={'poll-' + post.id} checked={selected.includes(option.id)} onChange={() => setPollSelections(current => {
+                const previous = current[post.id] || poll.my_option_ids || [];
+                const next = poll.allow_multiple ? (previous.includes(option.id) ? previous.filter(id => id !== option.id) : [...previous, option.id]) : [option.id];
+                return { ...current, [post.id]: next };
+              })}/>}
+              <span className="author-poll-option-label">{option.label}</span>
+              {showResults && <span className="author-poll-result"><span style={{width: percentage + '%'}}/><strong>{percentage}%</strong></span>}
+            </label>;
+          })}
+        </div>
+        {!showResults && !poll.is_closed && <div className="author-poll-footer"><small>{poll.allow_multiple ? 'Birden fazla seçenek işaretleyebilirsin.' : 'Tek bir seçenek seçebilirsin.'}</small><button type="button" className="button" disabled={!selected.length || Boolean(pollBusy[post.id])} onClick={() => submitPollVote(post)}>{pollBusy[post.id] ? 'Kaydediliyor…' : 'Oyumu gönder'}</button></div>}
+        {showResults && <p className="author-poll-footnote">Sonuçlar · {poll.total_votes} katılımcı</p>}
+      </section>}
+    </>;
   }
 
   async function togglePostLike(post) {
@@ -1171,6 +1331,14 @@ export default function App() {
 
   async function deleteAuthorPost(postId) {
     if (!window.confirm('Bu paylaşımı silmek istiyor musun?')) return;
+    const { data: media, error: mediaLookupError } = await supabase
+      .from('author_post_media').select('storage_path').eq('post_id', postId).eq('author_id', userId);
+    if (mediaLookupError) { setNotice('Paylaşım görselleri kontrol edilemedi: ' + mediaLookupError.message); return; }
+    const paths = (media || []).map(item => item.storage_path).filter(Boolean);
+    if (paths.length) {
+      const { error: storageError } = await supabase.storage.from('post-media').remove(paths);
+      if (storageError) { setNotice('Görseller silinemedi; paylaşım korunuyor: ' + storageError.message); return; }
+    }
     const { error } = await supabase.from('author_posts').delete().eq('id', postId).eq('author_id', userId);
     if (error) setNotice('Paylaşım silinemedi: ' + error.message);
     else {
@@ -1710,7 +1878,7 @@ export default function App() {
                 </button>
                 {post.author_id === userId && <button type="button" className="author-post-delete" onClick={() => deleteAuthorPost(post.id)} aria-label="Paylaşımı sil">×</button>}
               </div>
-              <p>{post.body}</p>
+              {renderPostContent(post)}
               <button type="button" className={'author-post-like' + (post.is_liked ? ' is-liked' : '')} onClick={() => togglePostLike(post)} aria-pressed={post.is_liked}>♡ <span>{post.likes_count}</span> Beğen</button>
               <div className="author-post-actions">
                 <button type="button" className="author-post-comment-toggle" onClick={() => togglePostComments(post.id)} aria-expanded={Boolean(postCommentsOpen[post.id])}>
@@ -1891,10 +2059,31 @@ export default function App() {
           </div>
         </section> : view === 'feed' ? <section className="community-feed-page">
           <div className="community-feed-heading"><span className="eyebrow">ORTAK ROMAN TOPLULUĞU</span><h1>Yazarların dünyasından.</h1><p>Okuduklarını, düşündüklerini ve yazma yolculuğundan küçük parçaları paylaş.</p></div>
-          <form className="author-post-composer feed-composer" onSubmit={createAuthorPost}>
-            <label htmlFor="feed-post-content">Bugün ne paylaşmak istersin?</label>
-            <textarea id="feed-post-content" rows={3} maxLength={2000} value={postContent} onChange={e=>setPostContent(e.target.value)} placeholder="Bir kitap, bir cümle, bir fikir ya da yazma sürecinden küçük bir not…"/>
-            <div><span>{postContent.length}/2000</span><button className="button" disabled={postBusy || !postContent.trim()}>{postBusy ? 'Paylaşılıyor…' : 'Paylaş'}</button></div>
+          <form className="author-post-composer feed-composer rich-post-composer" onSubmit={createAuthorPost}>
+            <div className="feed-composer-author"><span className="eyebrow">YENİ BİR PAYLAŞIM</span><strong>Bugün ne paylaşmak istersin?</strong><small>Bir düşünce, bir kare veya topluluğa bir soru bırak.</small></div>
+            <div className="post-type-switcher" role="group" aria-label="Paylaşım türü">
+              <button type="button" className={postType === 'text' ? 'active' : ''} onClick={() => setPostType('text')}><span>✎</span> Metin</button>
+              <button type="button" className={postType === 'photo' ? 'active' : ''} onClick={() => setPostType('photo')}><span>▧</span> Fotoğraf</button>
+              <button type="button" className={postType === 'poll' ? 'active' : ''} onClick={() => setPostType('poll')}><span>▥</span> Anket</button>
+              <button type="button" className={postType === 'quote' ? 'active' : ''} onClick={() => setPostType('quote')}><span>“</span> Alıntı</button>
+            </div>
+            {postType === 'poll' ? <>
+              <label className="feed-composer-label" htmlFor="feed-poll-question">Anket sorusu</label>
+              <input id="feed-poll-question" className="feed-composer-input" maxLength={240} value={postPollQuestion} onChange={event => setPostPollQuestion(event.target.value)} placeholder="Topluluğa ne sormak istiyorsun?"/>
+              <div className="feed-poll-builder">
+                {postPollOptions.map((option, index) => <div className="feed-poll-option-editor" key={index}><input aria-label={'Seçenek ' + (index + 1)} maxLength={100} value={option} onChange={event => setPostPollOptions(current => current.map((item, itemIndex) => itemIndex === index ? event.target.value : item))} placeholder={'Seçenek ' + (index + 1)}/>{postPollOptions.length > 2 && <button type="button" onClick={() => setPostPollOptions(current => current.filter((_, itemIndex) => itemIndex !== index))} aria-label="Seçeneği kaldır">×</button>}</div>)}
+                {postPollOptions.length < 8 && <button type="button" className="text-button" onClick={() => setPostPollOptions(current => [...current, ''])}>+ Seçenek ekle</button>}
+              </div>
+              <label className="feed-poll-setting"><input type="checkbox" checked={postPollMultiple} onChange={event => setPostPollMultiple(event.target.checked)}/> Katılımcılar birden fazla seçenek işaretleyebilsin</label>
+              <label className="feed-composer-label" htmlFor="feed-poll-duration">Anket süresi</label>
+              <select id="feed-poll-duration" className="feed-composer-input" value={postPollDuration} onChange={event => setPostPollDuration(event.target.value)}><option value="24h">24 saat</option><option value="3d">3 gün</option><option value="7d">7 gün</option><option value="never">Süresiz</option></select>
+            </> : <>
+              {postType === 'quote' && <div className="feed-quote-fields"><input aria-label="Eser adı" maxLength={120} value={postQuoteTitle} onChange={event => setPostQuoteTitle(event.target.value)} placeholder="Eser adı (isteğe bağlı)"/><input aria-label="Alıntının yazarı" maxLength={120} value={postQuoteAuthor} onChange={event => setPostQuoteAuthor(event.target.value)} placeholder="Yazar (isteğe bağlı)"/></div>}
+              <label className="feed-composer-label" htmlFor="feed-post-content">{postType === 'quote' ? 'Alıntı metni' : postType === 'photo' ? 'Fotoğraflarına bir not ekle (isteğe bağlı)' : 'Paylaşım metni'}</label>
+              <textarea id="feed-post-content" rows={4} maxLength={5000} value={postContent} onChange={event => setPostContent(event.target.value)} placeholder={postType === 'quote' ? 'Paylaşmak istediğin alıntıyı buraya yaz…' : postType === 'photo' ? 'Bu fotoğrafların hikâyesi…' : 'Bir kitap, bir cümle, bir fikir ya da yazma sürecinden küçük bir not…'}/>
+              {postType === 'photo' && <div className="feed-photo-picker"><label htmlFor="feed-photo-files"><span>＋</span> Fotoğraf ekle <small>En fazla 8 fotoğraf · JPG, PNG, WebP · 8 MB / fotoğraf</small></label><input id="feed-photo-files" type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={handlePostMediaChange}/>{postMediaFiles.length > 0 && <div className="feed-photo-previews">{postMediaFiles.map((item, index) => <div key={item.preview}><img src={item.preview} alt={'Fotoğraf önizlemesi ' + (index + 1)}/><button type="button" onClick={() => { URL.revokeObjectURL(item.preview); setPostMediaFiles(current => current.filter((_, itemIndex) => itemIndex !== index)); }} aria-label="Fotoğrafı kaldır">×</button></div>)}</div>}</div>}
+            </>}
+            <div className="feed-composer-footer"><span>{postContent.length}/5000</span><button className="button" disabled={postBusy || (postType === 'text' && !postContent.trim()) || (postType === 'quote' && !postContent.trim()) || (postType === 'photo' && !postMediaFiles.length) || (postType === 'poll' && (!postPollQuestion.trim() || postPollOptions.filter(item => item.trim()).length < 2))}>{postBusy ? 'Paylaşılıyor…' : 'Paylaşımı yayımla'}</button></div>
           </form>
           <div className="author-post-list community-post-list">{feedPosts.length ? feedPosts.map(post => <article className="author-post-card" key={post.id}>
             <div className="author-post-head">
@@ -1904,7 +2093,7 @@ export default function App() {
               </button>
               {post.author_id === userId && <button type="button" className="author-post-delete" onClick={() => deleteAuthorPost(post.id)} aria-label="Paylaşımı sil">×</button>}
             </div>
-            <p>{post.body}</p>
+            {renderPostContent(post)}
             <button type="button" className={'author-post-like' + (post.is_liked ? ' is-liked' : '')} onClick={() => togglePostLike(post)} aria-pressed={post.is_liked}>♡ <span>{post.likes_count}</span> Beğen</button>
               <div className="author-post-actions">
                 <button type="button" className="author-post-comment-toggle" onClick={() => togglePostComments(post.id)} aria-expanded={Boolean(postCommentsOpen[post.id])}>

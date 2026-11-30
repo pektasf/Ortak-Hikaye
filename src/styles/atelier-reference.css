@@ -491,3 +491,71 @@ html.dark .chapter-blocks-editor {
     font-size: 14px !important;
   }
 }
+
+
+/* Writing studio: give prose a real page-width canvas and let long text grow. */
+.focus-mode .chapter-editor {
+  width: 100%;
+  max-width: min(1180px, calc(100vw - 64px));
+}
+
+.focus-width-notebook .chapter-editor {
+  max-width: min(1080px, calc(100vw - 64px));
+}
+
+.focus-width-wide .chapter-editor {
+  max-width: min(1360px, calc(100vw - 64px));
+}
+
+.focus-width-book .chapter-editor {
+  max-width: min(1040px, calc(100vw - 64px));
+}
+
+.focus-mode .chapter-blocks-editor {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: min(68vh, 760px);
+  height: auto;
+  max-height: none;
+  overflow: visible;
+  box-sizing: border-box;
+}
+
+.focus-mode .writer-rich-canvas {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: min(68vh, 760px);
+  height: auto;
+  overflow: visible;
+  box-sizing: border-box;
+  padding-inline: clamp(30px, 5vw, 76px);
+}
+
+.focus-mode .writer-rich-canvas > p {
+  max-width: 100%;
+}
+
+/* On small screens the writing surface uses the full available width;
+   the surrounding studio remains scrollable around the mobile keyboard. */
+@media (max-width: 680px) {
+  .focus-mode .chapter-editor {
+    max-width: 100% !important;
+  }
+
+  .focus-mode .chapter-blocks-editor {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-height: 48vh !important;
+    padding: 18px 14px !important;
+    box-sizing: border-box !important;
+  }
+
+  .focus-mode .writer-rich-canvas {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-height: 48vh !important;
+    padding: 0 !important;
+  }
+}

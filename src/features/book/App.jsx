@@ -1078,12 +1078,19 @@ export default function App() {
     try {
       if (profileAvatarFile) avatarUrl = await uploadImage(profileAvatarFile, 'avatar');
       if (profileCoverFile) coverUrl = await uploadImage(profileCoverFile, 'cover');
-      const links = Object.fromEntries(Object.entries(profileForm.social_links || {}).map(([key,value]) => [key, String(value || '').trim()]).filter(([,value]) => value));
-      for (const value of Object.values(links)) {
-        const normalized = (value.toLowerCase().startsWith('https://') || value.toLowerCase().startsWith('http://')) ? value : 'https://' + value;
+      const links = {};
+      for (const [key, rawValue] of Object.entries(profileForm.social_links || {})) {
+        const value = String(rawValue || '').trim();
+        if (!value) continue;
+        let normalized = value;
+        if (!/^https?:/i.test(value)) {
+          const handle = value.replace(/^@/, '');
+          const roots = { instagram: 'https://www.instagram.com/', x: 'https://x.com/', tiktok: 'https://www.tiktok.com/@', youtube: 'https://www.youtube.com/@' };
+          normalized = key === 'website' ? 'https://' + value : (roots[key] || 'https://') + handle;
+        }
         const parsed = new URL(normalized);
-        if (!['http:','https:'].includes(parsed.protocol)) throw new Error('Sosyal medya bağlantıları geçerli bir web adresi olmalı.');
-        links[Object.keys(links).find(k => links[k] === value)] = parsed.href;
+        if (!['http:','https:'].includes(parsed.protocol) || !parsed.hostname) throw new Error('Sosyal medya bağlantılarından biri geçerli değil.');
+        links[key] = parsed.href;
       }
       const { data, error } = await supabase.rpc('update_author_profile', {
         p_display_name: profileForm.display_name.trim(), p_bio: profileForm.bio,
@@ -1695,7 +1702,7 @@ export default function App() {
             <div className="profile-social-edit">
               <div><strong>Sosyal medya ve web</strong><p>Yalnızca eklediğin bağlantılar profilinde görünür.</p></div>
               <div className="profile-social-fields">
-                {['instagram','x','tiktok','youtube','website'].map(key=><label key={key}>{({instagram:'Instagram',x:'X',tiktok:'TikTok',youtube:'YouTube',website:'Web sitesi'})[key]}<input type="url" value={profileForm.social_links?.[key] || ''} onChange={e=>setProfileForm(v=>({...v,social_links:{...(v.social_links||{}),[key]:e.target.value}}))} placeholder="https://…"/></label>)}
+                {['instagram','x','tiktok','youtube','website'].map(key=><label key={key}>{({instagram:'Instagram',x:'X',tiktok:'TikTok',youtube:'YouTube',website:'Web sitesi'})[key]}<input type="text" inputMode="url" value={profileForm.social_links?.[key] || ''} onChange={e=>setProfileForm(v=>({...v,social_links:{...(v.social_links||{}),[key]:e.target.value}}))} placeholder="Kullanıcı adı veya bağlantı"/></label>)}
               </div>
             </div>
             <div className="profile-edit-footer">

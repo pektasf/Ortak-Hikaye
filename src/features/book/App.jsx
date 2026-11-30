@@ -1341,7 +1341,7 @@ export default function App() {
                 {book?.note && <p className="reader-front-description">{book.note}</p>}
                 <div className="reader-front-authors"><small>YAZARLAR</small><strong>{readerAuthors.length ? readerAuthors.join(' · ') : 'Ortak yazarlar'}</strong></div>
                 <small className="reader-front-date">{'OLUŞTURULMA TARİHİ · ' + (activeStory?.created_at ? new Date(activeStory.created_at).toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'}) : 'Tarih belirtilmedi')}</small>
-                <button type="button" className="reader-open-book-button" onClick={() => setReaderCoverOpen(true)}>Kitabı aç <span aria-hidden="true">→</span></button>
+                <button type="button" className="reader-open-book-button" onClick={() => { const y = window.scrollY; setReaderCoverOpen(true); requestAnimationFrame(() => window.scrollTo(0, y)); }}>Kitabı aç <span aria-hidden="true">→</span></button>
               </div>
             </section>}
             {readerCoverOpen && <>
@@ -1383,7 +1383,7 @@ export default function App() {
               <div className="reader-progress-label"><span>OKUMA İLERLEMESİ</span><strong>{readerChapters.length ? Math.round(((readingIndex + (effectiveReaderLayout==='scroll' ? 0.5 : Math.min(readerPageIndex+readerPageStep,readerPages.length)/Math.max(1,readerPages.length))) / readerChapters.length) * 100) : 0}%</strong></div>
               <div className="reader-progress-track"><span style={{width:(readerChapters.length ? Math.min(100,Math.round(((readingIndex + (effectiveReaderLayout==='scroll' ? 0.5 : Math.min(readerPageIndex+readerPageStep,readerPages.length)/Math.max(1,readerPages.length))) / readerChapters.length) * 100)) : 0)+'%'}}/></div>
             </div>
-            <button type="button" className="reader-back-cover-button" onClick={() => setReaderCoverOpen(false)}>← Kapağa dön</button>
+            <button type="button" className="reader-back-cover-button" onClick={() => { const y = window.scrollY; setReaderCoverOpen(false); requestAnimationFrame(() => window.scrollTo(0, y)); }}>← Kapağa dön</button>
           </>}
           </div>
         </section> : view === 'home' ? <section className="home-page">

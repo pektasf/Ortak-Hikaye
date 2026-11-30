@@ -1448,7 +1448,7 @@ export default function App() {
                         aria-label="Hikâye metni"
                         aria-multiline="true"
                         data-placeholder="Hikâyenin ilk cümlesini yaz…"
-                        style={{fontFamily:writingFont==='sans'?'Arial, sans-serif':writingFont==='typewriter'?'Courier New, monospace':"'Literata', 'EB Garamond', Georgia, serif",fontSize:writingSize+'px',lineHeight:writingLineHeight}}
+                        style={{fontFamily:writingFont==='sans'?'Arial, sans-serif':writingFont==='typewriter'?'Courier New, monospace':"var(--font-reading)",fontSize:writingSize+'px',lineHeight:writingLineHeight}}
                         onInput={e=>{const nodes=readWriterCanvasBlocks(e.currentTarget,userId,editorBlocks);setEditorContent(nodes.map(block=>block.content).join('\n\n'));setEditorDirty(true);}}
                         onClick={e=>{const p=e.target.closest('p');if(p&&e.currentTarget.contains(p)){const paragraphs=Array.from(e.currentTarget.querySelectorAll(':scope > p'));setSelectedWriterBlockIndex(paragraphs.indexOf(p));}}}
                          onPaste={e=>{e.preventDefault();const plainText=normalizeWriterPaste(e.clipboardData?.getData('text/plain')||'');if(plainText)document.execCommand('insertText',false,plainText);}}

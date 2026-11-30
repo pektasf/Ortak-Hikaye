@@ -1809,6 +1809,11 @@ export default function App() {
                 <div className="story-heading-actions"><span className="story-word-meter">{chapters.reduce((n,c)=>n+words(c.content||''),0).toLocaleString('tr-TR')} / {Number(activeStory.target_words ?? 0) > 0 ? Number(activeStory.target_words).toLocaleString('tr-TR') + ' kelime' : 'Sınırsız'}</span><button className="button light" onClick={()=>{setReadingIndex(0);setReaderPageIndex(0);setView('reader');}}>Kitabı oku</button><span className={'status-pill ' + activeStory.status}>{activeStory.status === 'published' ? 'Yayında' : activeStory.status === 'archived' ? 'Arşiv' : 'Taslak'}</span><button className="button light" disabled={storyBusy} onClick={() => makeStoryInvite(activeStory.id)}>Davet bağlantısı</button>{isStoryOwner && <button className="button light danger-button" disabled={storyBusy} onClick={deleteStory}>Hikâyeyi sil</button>}</div>
               </div>
 
+              {activeStory.writing_mode === 'word_chain' && wordChainStatus && <div className="word-chain-live-status">
+                <span>CANLI KELİME ZİNCİRİ</span>
+                <strong>Sıradaki yazar: {wordChainStatus.current_display_name}</strong>
+                <small>Tur {wordChainStatus.turn_number}{wordChainStatus.deadline_at ? ' · Süre sonu ' + new Date(wordChainStatus.deadline_at).toLocaleTimeString('tr-TR', {hour:'2-digit',minute:'2-digit'}) : ''}</small>
+              </div>}
               {isStoryOwner && <form className="story-target-control story-settings-form" onSubmit={saveStorySettings}>
                 <div className="story-settings-grid"><label>Hikâye konusu / teması<textarea rows={2} maxLength={1200} value={storyThemeDraft} onChange={e=>setStoryThemeDraft(e.target.value)} placeholder="Örn. İstanbul'da geçen psikolojik gerilim; yalnızlık, güven ve sırlar"/></label>
                   <label className="story-mode-field">Yazma biçimi

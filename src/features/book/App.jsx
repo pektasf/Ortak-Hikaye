@@ -187,6 +187,15 @@ export default function App() {
   const [newStoryDescription, setNewStoryDescription] = useState('');
   const [newStoryTheme, setNewStoryTheme] = useState('');
   const [newStoryTargetWords, setNewStoryTargetWords] = useState(0);
+  const [newStoryWordsPerTurn, setNewStoryWordsPerTurn] = useState(50);
+  const [newStoryTurnDuration, setNewStoryTurnDuration] = useState(300);
+  const [newStoryRequiredPhrase, setNewStoryRequiredPhrase] = useState('');
+  const [storyWordsPerTurnDraft, setStoryWordsPerTurnDraft] = useState(50);
+  const [storyTurnDurationDraft, setStoryTurnDurationDraft] = useState(300);
+  const [storyRequiredPhraseDraft, setStoryRequiredPhraseDraft] = useState('');
+  const [wordChainMembers, setWordChainMembers] = useState([]);
+  const [wordChainOrder, setWordChainOrder] = useState([]);
+  const [wordChainStatus, setWordChainStatus] = useState(null);
   const [newChapterTitle, setNewChapterTitle] = useState('');
   const [storyBusy, setStoryBusy] = useState(false);
   const [storyInviteLinks, setStoryInviteLinks] = useState({});
@@ -702,8 +711,50 @@ export default function App() {
       setStoryDescriptionDraft(activeStory.description || '');
       setStoryTargetWordsDraft(activeStory.target_words ?? 0);
       setStoryWritingModeDraft(activeStory.writing_mode || 'collaborative');
+      setStoryWordsPerTurnDraft(activeStory.words_per_turn ?? 50);
+      setStoryTurnDurationDraft(activeStory.turn_duration_seconds ?? 300);
+      setStoryRequiredPhraseDraft(activeStory.required_phrase || '');
     }
-  }, [activeStory?.id, activeStory?.title, activeStory?.theme, activeStory?.description, activeStory?.target_words, activeStory?.writing_mode]);
+  }, [activeStory?.id, activeStory?.title, activeStory?.theme, activeStory?.description, activeStory?.target_words, activeStory?.writing_mode, activeStory?.words_per_turn, activeStory?.turn_duration_seconds, activeStory?.required_phrase]);
+
+  useEffect(() => {
+    if (!activeStory) {
+      setWordChainMembers([]); setWordChainOrder([]); setWordChainStatus(null); return;
+    }
+    let alive = true;
+    (async () => {
+      const { data, error } = await supabase.rpc('get_story_member_names', { p_story_id: activeStory.id });
+      if (!alive) return;
+      if (error) { setNotice('Kelime zinciri yazarları yüklenemedi: ' + error.message); return; }
+      const members = (data || []).map(row => ({ user_id: row.user_id, role: row.role, display_name: row.display_name || 'Yazar' }));
+      setWordChainMembers(members);
+      const { data: orderRows, error: orderError } = await supabase.from('word_chain_order')
+        .select('user_id,position').eq('story_id', activeStory.id).order('position');
+      if (!alive) return;
+      if (orderError) { setNotice('Yazar sırası yüklenemedi: ' + orderError.message); return; }
+      const saved = (orderRows || []).map(row => row.user_id);
+      const ordered = [...saved, ...members.map(member => member.user_id).filter(id => !saved.includes(id))];
+      setWordChainOrder(ordered);
+      if (activeStory.writing_mode === 'word_chain') {
+        const { data: status, error: statusError } = await supabase.rpc('get_word_chain_status', { p_story_id: activeStory.id });
+        if (!alive) return;
+        if (!statusError) setWordChainStatus(status);
+      } else setWordChainStatus(null);
+    })();
+    const channel = supabase.channel('word-chain-' + activeStory.id)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'word_chain_state', filter: 'story_id=eq.' + activeStory.id }, async () => {
+        const { data } = await supabase.rpc('get_word_chain_status', { p_story_id: activeStory.id });
+        if (alive && data) setWordChainStatus(data);
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'story_members', filter: 'story_id=eq.' + activeStory.id }, async () => {
+        const { data } = await supabase.rpc('get_story_member_names', { p_story_id: activeStory.id });
+        if (!alive || !data) return;
+        const members = data.map(row => ({ user_id: row.user_id, role: row.role, display_name: row.display_name || 'Yazar' }));
+        setWordChainMembers(members);
+        setWordChainOrder(current => [...current, ...members.map(member => member.user_id).filter(id => !current.includes(id))]);
+      }).subscribe();
+    return () => { alive = false; supabase.removeChannel(channel); };
+  }, [activeStory?.id, activeStory?.writing_mode, stories.length]);
 
   useEffect(() => {
     if (!book || settingsDirty) return;
@@ -799,6 +850,18 @@ export default function App() {
       setStoryBusy(false);
       return;
     }
+    if (newStoryWritingMode === 'word_chain') {
+      const perTurn = Number(newStoryWordsPerTurn), duration = Number(newStoryTurnDuration);
+      if (!Number.isInteger(perTurn) || perTurn < 1 || perTurn > 500) {
+        setNotice('Tur başına kelime sınırı 1–500 arasında olmalı.'); setStoryBusy(false); return;
+      }
+      if (!Number.isInteger(duration) || duration < 30 || duration > 3600) {
+        setNotice('Tur süresi 30–3600 saniye arasında olmalı.'); setStoryBusy(false); return;
+      }
+      if (newStoryRequiredPhrase.trim().length > 120) {
+        setNotice('Zorunlu ifade en fazla 120 karakter olabilir.'); setStoryBusy(false); return;
+      }
+    }
     const { data, error } = await supabase.rpc('create_story', {
       p_book_id: book.id, p_title: newStoryTitle.trim(),
       p_description: newStoryDescription.trim()
@@ -806,7 +869,12 @@ export default function App() {
     if (error) setNotice('Hikâye oluşturulamadı: ' + error.message);
     else {
       const { data: configured, error: configError } = await supabase.from('stories').update({
-        theme: newStoryTheme.trim(), target_words: targetWords, writing_mode: newStoryWritingMode, mode_settings: {}
+        theme: newStoryTheme.trim(), target_words: targetWords, writing_mode: newStoryWritingMode,
+        ...(newStoryWritingMode === 'word_chain' ? {
+          words_per_turn: Number(newStoryWordsPerTurn),
+          turn_duration_seconds: Number(newStoryTurnDuration),
+          required_phrase: newStoryRequiredPhrase.trim()
+        } : {})
       }).eq('id', data.id).select().single();
       const createdStory = configError ? data : configured;
       setStories(items => [createdStory, ...items]);
@@ -815,6 +883,7 @@ export default function App() {
       setNewStoryDescription('');
       setNewStoryTheme('');
       setNewStoryTargetWords(0);
+      setNewStoryWordsPerTurn(50); setNewStoryTurnDuration(300); setNewStoryRequiredPhrase('');
       setNewStoryWritingMode('collaborative');
       setNewStoryModeChosen(false);
       setView('workspace');
@@ -1107,7 +1176,8 @@ export default function App() {
       setBusy(false);
       return;
     }
-    const { error } = await supabase.rpc('save_chapter_blocks', {
+    const saveFunction = activeStory?.writing_mode === 'word_chain' ? 'save_word_chain_turn' : 'save_chapter_blocks';
+    const { error } = await supabase.rpc(saveFunction, {
       p_chapter_id: activeChapter.id, p_title: editorTitle.trim(), p_status: editorStatus,
       p_blocks: blocksToSave
     });
@@ -1115,6 +1185,10 @@ export default function App() {
     if (error) setNotice('Bölüm kaydedilemedi: ' + error.message);
     else {
       setChapters(items => items.map(item => item.id === data.id ? data : item));
+      if (activeStory?.writing_mode === 'word_chain') {
+        const { data: chainStatus } = await supabase.rpc('get_word_chain_status', { p_story_id: activeStory.id });
+        if (chainStatus) setWordChainStatus(chainStatus);
+      }
       window.localStorage.removeItem('ortak_roman_draft:'+userId+':'+activeChapter.id);
       await supabase.from('chapter_drafts').delete().eq('chapter_id',activeChapter.id).eq('user_id',userId);
       await loadChapterBlocks(activeChapter.id);
@@ -1203,15 +1277,34 @@ export default function App() {
       setNotice('Hikâye kelime sınırı 0 veya 1.000.000 arasında tam sayı olmalı.');
       return;
     }
+    if (storyWritingModeDraft === 'word_chain') {
+      const perTurn = Number(storyWordsPerTurnDraft), duration = Number(storyTurnDurationDraft);
+      if (!Number.isInteger(perTurn) || perTurn < 1 || perTurn > 500) { setNotice('Tur başına kelime sınırı 1–500 arasında olmalı.'); return; }
+      if (!Number.isInteger(duration) || duration < 30 || duration > 3600) { setNotice('Tur süresi 30–3600 saniye arasında olmalı.'); return; }
+      if (storyRequiredPhraseDraft.trim().length > 120) { setNotice('Zorunlu ifade en fazla 120 karakter olabilir.'); return; }
+      if (wordChainOrder.length !== wordChainMembers.length || !wordChainOrder.length) {
+        setNotice('Yazar sırası, eserin tüm katılımcılarını içermeli.'); return;
+      }
+    }
     setStorySettingsBusy(true);
     const { data, error } = await supabase.from('stories').update({
       theme: storyThemeDraft.trim(), description: storyDescriptionDraft.trim(),
-      target_words: targetWords, writing_mode: storyWritingModeDraft, updated_at: new Date().toISOString()
+      target_words: targetWords, writing_mode: storyWritingModeDraft,
+      ...(storyWritingModeDraft === 'word_chain' ? {
+        words_per_turn: Number(storyWordsPerTurnDraft),
+        turn_duration_seconds: Number(storyTurnDurationDraft),
+        required_phrase: storyRequiredPhraseDraft.trim()
+      } : {}),
+      updated_at: new Date().toISOString()
     }).eq('id', activeStory.id).select().single();
     if (error) setNotice('Hikâye ayarları kaydedilemedi: ' + error.message);
     else {
       setStories(items => items.map(item => item.id === data.id ? data : item));
-      setNotice('Hikâye modu, konusu, açıklaması ve kelime sınırı kaydedildi.');
+      if (data.writing_mode === 'word_chain') {
+        const { error: orderError } = await supabase.rpc('set_word_chain_order', { p_story_id: data.id, p_user_ids: wordChainOrder });
+        if (orderError) setNotice('Ayarlar kaydedildi ancak yazar sırası kaydedilemedi: ' + orderError.message);
+        else setNotice('Kelime zinciri ayarları ve yazar sırası kaydedildi.');
+      } else setNotice('Hikâye ayarları kaydedildi.');
     }
     setStorySettingsBusy(false);
   }
@@ -1695,6 +1788,13 @@ export default function App() {
                     <textarea rows={2} maxLength={1200} value={newStoryTheme} onChange={e => setNewStoryTheme(e.target.value)} placeholder="Yazarların etrafında buluşacağı konu veya dünya (isteğe bağlı)" aria-label="Eser konusu ve teması"/>
                   </label>
                   <label className="story-create-limit">Toplam kelime sınırı <input type="number" min="0" max="1000000" step="100" value={newStoryTargetWords} onChange={e => setNewStoryTargetWords(e.target.value)}/><small>0 = sınırsız</small></label>
+                  {newStoryWritingMode === 'word_chain' && <div className="word-chain-config">
+                    <h3>Canlı kelime zinciri ayarları</h3>
+                    <label>Tur başına kelime sınırı <input type="number" min="1" max="500" value={newStoryWordsPerTurn} onChange={e=>setNewStoryWordsPerTurn(e.target.value)}/><small>Her yazarın tek turda yazabileceği en fazla kelime.</small></label>
+                    <label>Tur süresi (saniye) <input type="number" min="30" max="3600" step="30" value={newStoryTurnDuration} onChange={e=>setNewStoryTurnDuration(e.target.value)}/><small>30 saniye – 60 dakika.</small></label>
+                    <label>Zorunlu ifade (isteğe bağlı) <input type="text" maxLength="120" value={newStoryRequiredPhrase} onChange={e=>setNewStoryRequiredPhrase(e.target.value)} placeholder="Her turda geçmesi gereken ifade"/><small>Belirtilirse metinde aynen bulunmalı.</small></label>
+                    <p>Yazar sırası, davet ettiğin katılımcılar katıldıktan sonra eser ayarlarından düzenlenebilir.</p>
+                  </div>}
                   <button className="button full" disabled={storyBusy || !newStoryTitle.trim() || !book?.id}>{storyBusy ? 'Oluşturuluyor…' : '+ Eseri oluştur'}</button>
                   <button type="button" className="text-button new-story-cancel" onClick={() => {setNewStoryModeChosen(false);setActiveStoryId('');}}>Vazgeç</button>
                 </form>
@@ -1709,6 +1809,11 @@ export default function App() {
                 <div className="story-heading-actions"><span className="story-word-meter">{chapters.reduce((n,c)=>n+words(c.content||''),0).toLocaleString('tr-TR')} / {Number(activeStory.target_words ?? 0) > 0 ? Number(activeStory.target_words).toLocaleString('tr-TR') + ' kelime' : 'Sınırsız'}</span><button className="button light" onClick={()=>{setReadingIndex(0);setReaderPageIndex(0);setView('reader');}}>Kitabı oku</button><span className={'status-pill ' + activeStory.status}>{activeStory.status === 'published' ? 'Yayında' : activeStory.status === 'archived' ? 'Arşiv' : 'Taslak'}</span><button className="button light" disabled={storyBusy} onClick={() => makeStoryInvite(activeStory.id)}>Davet bağlantısı</button>{isStoryOwner && <button className="button light danger-button" disabled={storyBusy} onClick={deleteStory}>Hikâyeyi sil</button>}</div>
               </div>
 
+              {activeStory.writing_mode === 'word_chain' && wordChainStatus && <div className="word-chain-live-status">
+                <span>CANLI KELİME ZİNCİRİ</span>
+                <strong>Sıradaki yazar: {wordChainStatus.current_display_name}</strong>
+                <small>Tur {wordChainStatus.turn_number}{wordChainStatus.deadline_at ? ' · Süre sonu ' + new Date(wordChainStatus.deadline_at).toLocaleTimeString('tr-TR', {hour:'2-digit',minute:'2-digit'}) : ''}</small>
+              </div>}
               {isStoryOwner && <form className="story-target-control story-settings-form" onSubmit={saveStorySettings}>
                 <div className="story-settings-grid"><label>Hikâye konusu / teması<textarea rows={2} maxLength={1200} value={storyThemeDraft} onChange={e=>setStoryThemeDraft(e.target.value)} placeholder="Örn. İstanbul'da geçen psikolojik gerilim; yalnızlık, güven ve sırlar"/></label>
                   <label className="story-mode-field">Yazma biçimi
@@ -1719,6 +1824,22 @@ export default function App() {
                     </select>
                     <small>{storyWritingModeDraft==='collaborative'?'Yazarlar aynı hikâyenin bölümlerini birlikte geliştirir.':storyWritingModeDraft==='parallel'?'Her yazar kendi metnini hazırlar; tamamlanana kadar diğer katılımcılara açılmaz.':'Katılımcılar sırayla belirlenen kelime sayısı kadar yazar.'}</small>
                   </label><label>Hikâye açıklaması<textarea rows={2} maxLength={600} value={storyDescriptionDraft} onChange={e=>setStoryDescriptionDraft(e.target.value)} placeholder="Okura ve yazarlara kısa açıklama"/></label></div>
+                {storyWritingModeDraft === 'word_chain' && <div className="word-chain-config story-chain-settings">
+                  <h3>Canlı kelime zinciri</h3>
+                  <div className="word-chain-fields">
+                    <label>Tur başına kelime sınırı <input type="number" min="1" max="500" value={storyWordsPerTurnDraft} onChange={e=>setStoryWordsPerTurnDraft(e.target.value)}/></label>
+                    <label>Tur süresi (saniye) <input type="number" min="30" max="3600" step="30" value={storyTurnDurationDraft} onChange={e=>setStoryTurnDurationDraft(e.target.value)}/></label>
+                    <label>Zorunlu ifade <input type="text" maxLength="120" value={storyRequiredPhraseDraft} onChange={e=>setStoryRequiredPhraseDraft(e.target.value)} placeholder="İsteğe bağlı"/></label>
+                  </div>
+                  <div className="word-chain-order"><strong>Yazar sırası</strong><p>Sıralamayı yukarı/aşağı taşı. Yeni katılımcılar daveti kabul ettikçe listeye eklenir.</p>
+                    {wordChainMembers.map(member => <div className="word-chain-order-row" key={member.user_id}>
+                      <span>{wordChainOrder.indexOf(member.user_id)+1}. {member.display_name}{member.user_id===userId?' (sen)':''}</span>
+                      <div><button type="button" className="text-button" disabled={!isStoryOwner || wordChainOrder.indexOf(member.user_id)<=0} onClick={()=>setWordChainOrder(current=>{const next=[...current];const i=next.indexOf(member.user_id);if(i>0)[next[i-1],next[i]]=[next[i],next[i-1]];return next;})}>Yukarı</button>
+                      <button type="button" className="text-button" disabled={!isStoryOwner || wordChainOrder.indexOf(member.user_id)<0 || wordChainOrder.indexOf(member.user_id)>=wordChainOrder.length-1} onClick={()=>setWordChainOrder(current=>{const next=[...current];const i=next.indexOf(member.user_id);if(i>=0&&i<next.length-1)[next[i+1],next[i]]=[next[i],next[i+1]];return next;})}>Aşağı</button></div>
+                    </div>)}
+                  </div>
+                  {wordChainStatus && <p className="word-chain-current">Sıradaki yazar: <strong>{wordChainStatus.current_display_name}</strong> · Tur {wordChainStatus.turn_number}</p>}
+                </div>}
                 <div className="story-settings-footer"><label>Hikâye kelime sınırı <input type="number" min="0" max="1000000" step="100" value={storyTargetWordsDraft} onChange={e=>setStoryTargetWordsDraft(e.target.value)}/><small>0 = sınırsız · Mevcut: {storyWordCount.toLocaleString('tr-TR')} kelime</small></label><button className="button light" disabled={storySettingsBusy}>{storySettingsBusy ? 'Kaydediliyor…' : 'Hikâye ayarlarını kaydet'}</button></div>
               </form>}
               <div className="chapter-layout">

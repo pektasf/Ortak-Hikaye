@@ -107,13 +107,12 @@ create policy "authors create options for own polls"
     join public.author_posts p on p.id = q.post_id
     where q.id = poll_id and p.author_id = (select auth.uid())
   ));
-drop policy if exists "authenticated read author poll votes" on public.author_poll_votes;
-create policy "authenticated read author poll votes"
-  on public.author_poll_votes for select to authenticated using (true);
+-- Individual voter identities and choices are private. The feed RPC exposes
+-- only aggregate counts and the current user's own selected option IDs.
+revoke all on public.author_poll_votes from anon, authenticated;
 
 grant select, insert on public.author_polls to authenticated;
 grant select, insert on public.author_poll_options to authenticated;
-grant select on public.author_poll_votes to authenticated;
 
 create or replace function public.set_author_poll_votes(
   p_poll_id uuid,

@@ -370,12 +370,14 @@ export default function App() {
     const { data: authors } = await supabase.rpc('get_story_author_names', { p_chapter_id: chapterId });
     const names = Object.fromEntries((authors || []).map(item => [item.user_id, item.display_name]));
     let blocks = (data || []).map(block => ({...block,author_name:names[block.author_id] || (block.author_id ? 'Yazar' : 'Eski metin'),editor_name:names[block.updated_by] || 'Yazar'}));
-    // Older chapters may have content stored on chapters.content without chapter_blocks rows.
-    if (!blocks.length) {
-      const legacyContent = chapters.find(item => item.id === chapterId)?.content || '';
-      if (String(legacyContent).trim()) {
-        blocks = legacyContent.split(/\n\s*\n/).filter(Boolean).map(content => ({id:null,content,author_id:null,updated_by:null}));
-      }
+    // Older chapters (and partially migrated records) may still keep the
+    // authoritative text in chapters.content. Fall back whenever block rows
+    // do not contain readable prose, not only when the query returns zero rows.
+    const chapterRecord = chapters.find(item => item.id === chapterId);
+    const hasReadableBlockText = blocks.some(block => String(block.content || '').trim());
+    if (!hasReadableBlockText && String(chapterRecord?.content || '').trim()) {
+      blocks = chapterRecord.content.split(/\n\s*\n/).filter(text => text.trim())
+        .map(content => ({id:null,content,author_id:null,updated_by:null}));
     }
     setEditorBlocks(blocks);
     setEditorContent(blocks.map(block => block.content).join('\n\n') || '');
@@ -1695,7 +1697,7 @@ export default function App() {
                       {focusMode ? <div className="writer-studio-brand"><button type="button" className="writer-back-button" onClick={exitWritingStudio} aria-label="Çalışma alanına dön">←</button><div><span className="writer-studio-book">{activeStory?.title || 'Ortak Roman'}</span><strong>{editorTitle || 'Yeni bölüm'}</strong></div></div> : <span className="eyebrow">BÖLÜM DÜZENLEYİCİ</span>}
                       <div className="writer-toolbar-actions">
                         <span className="save-state" role="status" aria-live="polite">{draftSaveState==='pending'?'Otomatik taslak kaydediliyor…':draftSaveState==='saved'?'✓ Kişisel taslağın korundu':draftSaveState==='device-only'?'✓ Cihazda korundu':editorDirty?'● Ortak okumaya henüz aktarılmadı':'✓ Ortak metin kaydedildi'}</span>
-                        {focusMode ? <button type="button" className="writer-exit-button" onClick={exitWritingStudio}>Çalışma alanına dön</button> : <button type="button" className="text-button" disabled={Boolean(activeWritingLocks[activeChapterId] && activeWritingLocks[activeChapterId].user_id !== userId)} onClick={() => {setLoadingChapterContent(true);setFocusMode(true);}}>⛶ Yazmaya devam et</button>}
+                        {focusMode ? <button type="button" className="writer-exit-button" onClick={exitWritingStudio}>Çalışma alanına dön</button> : <button type="button" className="text-button continue-writing-button" disabled={Boolean(activeWritingLocks[activeChapterId] && activeWritingLocks[activeChapterId].user_id !== userId)} onClick={() => {setLoadingChapterContent(true);setFocusMode(true);}}>⛶ Yazmaya devam et</button>}
                         {isStoryOwner && !focusMode && <button type="button" className="text-button danger" onClick={deleteChapter}>Bölümü sil</button>}
                       </div>
                     </div>
@@ -1725,7 +1727,7 @@ export default function App() {
                           <h3>{!writingPresenceReady && !focusMode ? 'Yazma durumu kontrol ediliyor…' : (writingLock?.display_name || activeWritingLocks[activeChapterId]?.display_name || 'Bir yazar') + ' şu anda yazıyor.'}</h3>
                           <p>Bu bölümün metni yazım tamamlanıp kaydedilene kadar diğer yazarlara gösterilmez.</p>
                           <span className="private-writing-lock">▣ Bölüm geçici olarak kilitli</span>
-                        </div> : !focusMode ? <div className="chapter-read-preview"><span className="eyebrow">OKUMA ÖNİZLEMESİ</span>{editorBlocks.length ? editorBlocks.map((block,index)=><p key={block.id || 'preview-'+index}>{block.content}</p>) : <p className="chapter-preview-empty">Bu bölümde henüz kaydedilmiş metin yok. Yazmaya başlamak için “Odak modunda yaz” seçeneğini kullan.</p>}</div> : <><div className="writer-paragraph-tools" role="toolbar" aria-label="Paragraf düzenleme">
+                        </div> : !focusMode ? <div className="chapter-read-preview"><span className="eyebrow">OKUMA ÖNİZLEMESİ</span>{editorBlocks.length ? editorBlocks.map((block,index)=><p key={block.id || 'preview-'+index}>{block.content}</p>) : editorContent.trim() ? editorContent.split(/\n\s*\n/).filter(text=>text.trim()).map((paragraph,index)=><p key={'preview-fallback-'+index}>{paragraph}</p>) : <p className="chapter-preview-empty">Bu bölümde henüz kaydedilmiş metin yok. Yazmaya başlamak için “Yazmaya devam et” seçeneğini kullan.</p>}</div> : <><div className="writer-paragraph-tools" role="toolbar" aria-label="Paragraf düzenleme">
                         <span>Paragraf işlemleri</span>
                         <button type="button" disabled={!writingLock?.acquired} onMouseDown={e=>e.preventDefault()} onClick={()=>applyWriterParagraphAction('add')}>＋ Paragraf ekle</button>
                         <button type="button" disabled={!writingLock?.acquired || selectedWriterBlockIndex<0 || editorBlocks[selectedWriterBlockIndex]?.author_id!==userId} onMouseDown={e=>e.preventDefault()} onClick={()=>applyWriterParagraphAction('up')} aria-label="Paragrafı yukarı taşı">↑</button>

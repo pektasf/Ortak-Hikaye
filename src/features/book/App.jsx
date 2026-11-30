@@ -172,6 +172,7 @@ export default function App() {
   const [storyTitleBusy, setStoryTitleBusy] = useState(false);
   const [readerAuthors, setReaderAuthors] = useState([]);
   const [readerCoverOpen, setReaderCoverOpen] = useState(false);
+  const [readerFocusMode, setReaderFocusMode] = useState(false);
   const [chapters, setChapters] = useState([]);
   const [activeChapterId, setActiveChapterId] = useState('');
   const [editorTitle, setEditorTitle] = useState('');
@@ -301,8 +302,10 @@ export default function App() {
   }, [effectiveReaderLayout, readerMaxPageIndex]);
 
   useEffect(() => {
-    if (view !== 'reader' || effectiveReaderLayout === 'scroll') return;
+    if (view !== 'reader') return;
     const handleReaderKeys = event => {
+      if (event.key === 'Escape' && readerFocusMode) { setReaderFocusMode(false); return; }
+      if (effectiveReaderLayout === 'scroll') return;
       if (event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) return;
       const focused = document.activeElement;
       const typing = focused instanceof HTMLElement && (
@@ -319,7 +322,7 @@ export default function App() {
     };
     window.addEventListener('keydown', handleReaderKeys);
     return () => window.removeEventListener('keydown', handleReaderKeys);
-  }, [view, effectiveReaderLayout, readerChapter?.id, readerPageIndex, readerTurn, readerPages.length]);
+  }, [view, effectiveReaderLayout, readerFocusMode, readerChapter?.id, readerPageIndex, readerTurn, readerPages.length]);
 
   async function loadChapterBlocks(chapterId) {
     const { data, error } = await supabase.from('chapter_blocks')
@@ -1304,7 +1307,7 @@ export default function App() {
           <div className="discover-heading"><span className="eyebrow">ORTAK ROMAN TOPLULUĞU</span><h1>Yazarları keşfet.</h1><p>Yeni sesler bul, yazarları takip et ve birlikte yazacağın insanlarla tanış.</p><input value={authorQuery} onChange={e => {setAuthorQuery(e.target.value);loadDiscover(e.target.value);}} placeholder="Yazar veya ilgi alanı ara…" aria-label="Yazar ara"/></div>
           <div className="discover-grid">{discoverAuthors.map(author => <article className="author-card" key={author.id}><button className="author-card-main" onClick={() => openProfile(author.id)}><span className="profile-avatar">{(author.display_name || 'Y').slice(0,1).toLocaleUpperCase('tr-TR')}</span><strong>{author.display_name}</strong><p>{author.bio || 'Henüz kendini tanıtmadı.'}</p><small>{author.followers_count} takipçi · {author.following_count} takip</small></button><div className="author-card-actions"><button className="button light" onClick={() => openProfile(author.id)}>Profili gör</button><button className="button" onClick={() => toggleFollow(author.id,author.is_following)}>{author.is_following ? 'Takibi bırak' : 'Takip et'}</button></div></article>)}</div>
           {!discoverAuthors.length && <div className="chapter-empty"><span>✦</span><h2>Henüz eşleşen yazar yok.</h2><p>Başka bir isimle ara veya topluluğa yeni yazarlar davet et.</p></div>}
-        </section> : view === 'reader' ? <section className="reader-page">
+        </section> : view === 'reader' ? <section className={'reader-page' + (readerFocusMode ? ' reader-focus-mode' : '')}>
           <div className="reader-topline"><button className="text-button" onClick={() => setView('workspace')}>← Çalışma alanı</button><span className="eyebrow">ORTAK ROMAN · KİTAP OKUYUCU</span><button className="text-button" onClick={() => setView('home')}>Kitaplığıma dön</button></div>
           {readerCoverOpen && <div className="reader-toolbar">
             <label className="reader-select-field"><span>BÖLÜM</span><select value={readerChapter?.id || ''} onChange={e=>{const index=readerChapters.findIndex(item=>item.id===e.target.value);setReadingIndex(Math.max(0,index));setReaderPageIndex(0);}}>{readerChapters.map((chapter,index)=><option key={chapter.id} value={chapter.id}>{String(index+1).padStart(2,'0')} · {chapter.title}{chapter.status==='published'?'':' · Çalışma nüshası'}</option>)}</select></label>
@@ -1316,6 +1319,7 @@ export default function App() {
               <button type="button" aria-label="Yazıyı büyüt" title="Yazıyı büyüt" disabled={readerFontSize>=27} onClick={()=>setReaderFontSize(size=>Math.min(27,size+1))}>A+</button>
             </div>
             <label className="reader-select-field reader-tone-field"><span>SAYFA TONU</span><select value={readerTone} onChange={e=>setReaderTone(e.target.value)}><option value="paper">Kitap kâğıdı</option><option value="warm">Sıcak krem</option><option value="night">Gece</option></select></label>
+            <button type="button" className="reader-focus-toggle" onClick={() => setReaderFocusMode(value => !value)}>{readerFocusMode ? 'Odak modundan çık' : 'Odak moduna geç'}</button>
             <div className="sentence-highlight-actions reader-highlight-actions">
               <button type="button" className="sentence-highlight-button" disabled={!readerSelectedSentence} onMouseDown={e=>e.preventDefault()} onClick={addReaderSentenceHighlight}>↗ Cümlenin altını çiz</button>
               <span>{readerSelectedSentence ? 'Seçilen cümle hazır' : 'Bir cümle seçerek notla'}</span>
@@ -1326,6 +1330,7 @@ export default function App() {
                style={{'--reader-font-size': readerFontSize + 'px'}}
                onMouseUp={captureSentenceSelection} onTouchEnd={captureSentenceSelection}>
             {readerCoverOpen && <div className="reader-running-head"><span>{book?.title || 'Ortak Roman'}</span><span>{activeStory?.title || ''}</span></div>}
+            {readerCoverOpen && readerFocusMode && <button type="button" className="reader-focus-exit" onClick={() => setReaderFocusMode(false)}>Odak modundan çık · Esc</button>}
             {!readerCoverOpen && <section className="reader-cover-stage" aria-label="Kitap kapağı">
               <div className="reader-front-cover">
                 <span className="reader-front-symbol">✦</span>
@@ -1357,7 +1362,7 @@ export default function App() {
             </article> : <div className={'reader-spread' + (readerTurn ? ' turning-' + readerTurn : '')}>
               <article className="reader-page-sheet page-left">
                 <span className="reader-page-kicker">{readerPageIndex === 0 ? readerChapter.title : 'ORTAK ROMAN'}{readerChapter.status!=='published'?' · ÇALIŞMA NÜSHASI':''}</span>
-                <div className="reader-page-prose" ref={readerPageMeasureRef}>{(readerPages[readerPageIndex] || []).map((paragraph,index)=>renderReaderParagraph(paragraph.content, readerParagraphBlocks, sentenceHighlights, 'left-'+index, paragraph.blockId, paragraph.blockOffset))}</div>
+                <div className="reader-page-prose" ref={readerPageMeasureRef}>{readerPages.length ? (readerPages[readerPageIndex] || []).map((paragraph,index)=>renderReaderParagraph(paragraph.content, readerParagraphBlocks, sentenceHighlights, 'left-'+index, paragraph.blockId, paragraph.blockOffset)) : readerParagraphs.map((paragraph,index)=>renderReaderParagraph(paragraph.content, readerParagraphBlocks, sentenceHighlights, 'fallback-'+index, paragraph.id || null, 0))}</div>
                 <span className="reader-page-number">{readerPageIndex+1}</span>
               </article>
               <article className="reader-page-sheet page-right" aria-label={readerPages[readerPageIndex+1] ? 'Sağ sayfa' : 'Boş sayfa'}>

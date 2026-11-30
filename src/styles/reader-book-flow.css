@@ -116,6 +116,13 @@
 
 /* A real 3D leaf turn: the overlay pivots from the centre binding. */
 .reader-spread{perspective:2200px;transform-style:preserve-3d}
+.reader-layout-single .reader-spread.turning-forward .page-flip-overlay{
+  left:0;width:100%;transform-origin:left center;
+}
+.reader-layout-single .reader-spread.turning-backward .page-flip-overlay{
+  left:0;width:100%;transform-origin:right center;
+}
+
 .page-flip-overlay{
   position:absolute;
   z-index:8;

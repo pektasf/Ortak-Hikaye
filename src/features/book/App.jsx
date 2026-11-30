@@ -2098,7 +2098,7 @@ export default function App() {
                 </button>
               </div>
               <div className="workspace-existing-hint"><span>Mevcut eserlerin soldaki kütüphanede.</span><span>Bir eseri açmak için adına tıklaman yeterli.</span></div>
-            </div>
+            </div>}
           </section>
         </section>
         {role === 'owner' && <section className="panel settings-panel workspace-settings">

@@ -204,7 +204,13 @@ export default function App() {
   const [focusMode, setFocusMode] = useState(false);
   const [writingWidth, setWritingWidth] = useState('notebook');
   const [profile, setProfile] = useState(null);
-  const [profileForm, setProfileForm] = useState({ display_name: '', bio: '' });
+  const [profileForm, setProfileForm] = useState({ display_name: '', bio: '', avatar_url: null, cover_url: null, social_links: {} });
+  const [profileAvatarFile, setProfileAvatarFile] = useState(null);
+  const [profileCoverFile, setProfileCoverFile] = useState(null);
+  const [authorPosts, setAuthorPosts] = useState([]);
+  const [feedPosts, setFeedPosts] = useState([]);
+  const [postContent, setPostContent] = useState('');
+  const [postBusy, setPostBusy] = useState(false);
   const [profileBusy, setProfileBusy] = useState(false);
   const [discoverAuthors, setDiscoverAuthors] = useState([]);
   const [authorQuery, setAuthorQuery] = useState('');
@@ -216,10 +222,11 @@ export default function App() {
   const [writingPresenceReady, setWritingPresenceReady] = useState(false);
   const [loadingChapterContent, setLoadingChapterContent] = useState(false);
   const [lockNotice, setLockNotice] = useState('');
-  const [view, setView] = useState(() => { try { const saved = window.localStorage.getItem('ortak_roman_view'); return ['home','workspace','reader','discover','profile'].includes(saved) ? saved : 'home'; } catch { return 'home'; } });
+  const [view, setView] = useState(() => { try { const saved = window.localStorage.getItem('ortak_roman_view'); return ['home','workspace','reader','discover','profile','feed'].includes(saved) ? saved : 'home'; } catch { return 'home'; } });
   const [navOpen, setNavOpen] = useState(false);
   const [theme, setTheme] = useState(() => { try { return window.localStorage.getItem('ortak_roman_theme') === 'dark' ? 'dark' : 'light'; } catch { return 'light'; } });
   useEffect(() => { setNavOpen(false); }, [view]);
+  useEffect(() => { if (view === 'feed' && userId) loadAuthorPosts(null); }, [view, userId]);
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     document.documentElement.classList.toggle('dark', theme === 'dark');
@@ -1006,12 +1013,22 @@ export default function App() {
     }
     if (editorDirty && !window.confirm('Kaydedilmemiş bölüm değişikliklerin var. Profil sayfasına geçmek istiyor musun?')) return;
     setProfileBusy(true);
-    const { data, error } = await supabase.rpc('get_author_profile', { p_user_id: profileUserId });
+    const [{ data, error }, { data: posts, error: postsError }] = await Promise.all([
+      supabase.rpc('get_author_profile', { p_user_id: profileUserId }),
+      supabase.rpc('get_author_feed', { p_author_id: profileUserId, p_limit: 40 })
+    ]);
     if (error) setNotice('Profil yüklenemedi: ' + error.message);
     else {
       setProfile(data);
       setPublicProfileId(profileUserId);
-      setProfileForm({ display_name: data.display_name || '', bio: data.bio || '' });
+      setProfileForm({
+        display_name: data.display_name || '', bio: data.bio || '',
+        avatar_url: data.avatar_url || null, cover_url: data.cover_url || null,
+        social_links: data.social_links || {}
+      });
+      setProfileAvatarFile(null); setProfileCoverFile(null);
+      setAuthorPosts(posts || []);
+      if (postsError) setNotice('Profil paylaşımları yüklenemedi: ' + postsError.message);
       setView('profile');
     }
     setProfileBusy(false);
@@ -1035,19 +1052,89 @@ export default function App() {
     }
   }
 
+  async function loadAuthorPosts(authorId = null) {
+    const { data, error } = await supabase.rpc('get_author_feed', { p_author_id: authorId, p_limit: 60 });
+    if (error) { setNotice('Akış yüklenemedi: ' + error.message); return []; }
+    if (authorId) setAuthorPosts(data || []); else setFeedPosts(data || []);
+    return data || [];
+  }
+
   async function saveProfile(event) {
     event.preventDefault();
     setProfileBusy(true);
-    const { data, error } = await supabase.rpc('update_author_profile', {
-      p_display_name: profileForm.display_name.trim(), p_bio: profileForm.bio
-    });
-    if (error) setNotice('Profil kaydedilemedi: ' + error.message);
-    else {
+    let avatarUrl = profileForm.avatar_url || null;
+    let coverUrl = profileForm.cover_url || null;
+    async function uploadImage(file, kind) {
+      if (!file) return null;
+      if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+        throw new Error('Görseller JPG, PNG veya WebP olmalı ve 5 MB boyutunu aşmamalı.');
+      }
+      const extension = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
+      const path = userId + '/' + kind + '-' + Date.now() + '.' + extension;
+      const { error: uploadError } = await supabase.storage.from('author-media').upload(path, file, { upsert: true, contentType: file.type });
+      if (uploadError) throw uploadError;
+      return supabase.storage.from('author-media').getPublicUrl(path).data.publicUrl;
+    }
+    try {
+      if (profileAvatarFile) avatarUrl = await uploadImage(profileAvatarFile, 'avatar');
+      if (profileCoverFile) coverUrl = await uploadImage(profileCoverFile, 'cover');
+      const links = Object.fromEntries(Object.entries(profileForm.social_links || {}).map(([key,value]) => [key, String(value || '').trim()]).filter(([,value]) => value));
+      for (const value of Object.values(links)) {
+        const normalized = /^https?:\\/\\//i.test(value) ? value : 'https://' + value;
+        const parsed = new URL(normalized);
+        if (!['http:','https:'].includes(parsed.protocol)) throw new Error('Sosyal medya bağlantıları geçerli bir web adresi olmalı.');
+        links[Object.keys(links).find(k => links[k] === value)] = parsed.href;
+      }
+      const { data, error } = await supabase.rpc('update_author_profile', {
+        p_display_name: profileForm.display_name.trim(), p_bio: profileForm.bio,
+        p_avatar_url: avatarUrl, p_cover_url: coverUrl, p_social_links: links
+      });
+      if (error) throw error;
       setProfile(current => ({ ...current, ...data }));
+      setProfileForm(current => ({ ...current, avatar_url: data.avatar_url, cover_url: data.cover_url, social_links: data.social_links || {} }));
+      setProfileAvatarFile(null); setProfileCoverFile(null);
       setName(data.display_name);
       setNotice('Profilin güncellendi.');
+    } catch (error) {
+      setNotice('Profil kaydedilemedi: ' + (error?.message || 'Beklenmeyen hata'));
+    } finally { setProfileBusy(false); }
+  }
+
+  async function createAuthorPost(event) {
+    event.preventDefault();
+    const body = postContent.trim();
+    if (!body || body.length > 2000) return;
+    setPostBusy(true);
+    const { error } = await supabase.from('author_posts').insert({ author_id: userId, body });
+    if (error) setNotice('Paylaşım yapılamadı: ' + error.message);
+    else {
+      setPostContent('');
+      await loadAuthorPosts(publicProfileId === userId ? userId : null);
+      await loadAuthorPosts(null);
+      setNotice('Paylaşımın akışta yayımlandı.');
     }
-    setProfileBusy(false);
+    setPostBusy(false);
+  }
+
+  async function togglePostLike(post) {
+    const result = post.is_liked
+      ? await supabase.from('author_post_likes').delete().eq('post_id', post.id).eq('user_id', userId)
+      : await supabase.from('author_post_likes').insert({ post_id: post.id, user_id: userId });
+    if (result.error) setNotice('Beğeni kaydedilemedi: ' + result.error.message);
+    else {
+      if (view === 'feed') await loadAuthorPosts(null);
+      if (view === 'profile') await loadAuthorPosts(publicProfileId);
+    }
+  }
+
+  async function deleteAuthorPost(postId) {
+    if (!window.confirm('Bu paylaşımı silmek istiyor musun?')) return;
+    const { error } = await supabase.from('author_posts').delete().eq('id', postId).eq('author_id', userId);
+    if (error) setNotice('Paylaşım silinemedi: ' + error.message);
+    else {
+      await loadAuthorPosts(null);
+      if (publicProfileId) await loadAuthorPosts(publicProfileId);
+    }
   }
 
   async function deleteStory() {
@@ -1404,6 +1491,7 @@ export default function App() {
             <button type="button" className={'nav-link' + (view === 'home' ? ' active' : '')} aria-current={view === 'home' ? 'page' : undefined} onClick={() => setView('home')}><span aria-hidden="true">⌂</span> Ana sayfa</button>
             <button type="button" className={'nav-link' + (view === 'workspace' ? ' active' : '')} aria-current={view === 'workspace' ? 'page' : undefined} onClick={() => setView('workspace')}><span aria-hidden="true">▤</span> Çalışma alanı</button>
             <button type="button" className={'nav-link' + (view === 'reader' ? ' active' : '')} aria-current={view === 'reader' ? 'page' : undefined} onClick={() => setView('reader')}><span aria-hidden="true">◫</span> Kitaplığı oku</button>
+            <button type="button" className={'nav-link' + (view === 'feed' ? ' active' : '')} aria-current={view === 'feed' ? 'page' : undefined} onClick={() => setView('feed')}><span aria-hidden="true">▤</span> Akış</button>
             <button type="button" className={'nav-link' + (view === 'discover' ? ' active' : '')} aria-current={view === 'discover' ? 'page' : undefined} onClick={() => setView('discover')}><span aria-hidden="true">⌕</span> Yazarları keşfet</button>
           </div>
           <div className="nav-account">

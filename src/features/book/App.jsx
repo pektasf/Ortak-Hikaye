@@ -723,11 +723,10 @@ export default function App() {
     }
     let alive = true;
     (async () => {
-      const { data, error } = await supabase.from('story_members')
-        .select('user_id,role,profiles(display_name)').eq('story_id', activeStory.id).order('joined_at');
+      const { data, error } = await supabase.rpc('get_story_member_names', { p_story_id: activeStory.id });
       if (!alive) return;
       if (error) { setNotice('Kelime zinciri yazarları yüklenemedi: ' + error.message); return; }
-      const members = (data || []).map(row => ({ user_id: row.user_id, role: row.role, display_name: row.profiles?.display_name || 'Yazar' }));
+      const members = (data || []).map(row => ({ user_id: row.user_id, role: row.role, display_name: row.display_name || 'Yazar' }));
       setWordChainMembers(members);
       const { data: orderRows, error: orderError } = await supabase.from('word_chain_order')
         .select('user_id,position').eq('story_id', activeStory.id).order('position');

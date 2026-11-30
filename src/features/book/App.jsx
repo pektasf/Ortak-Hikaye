@@ -37,22 +37,27 @@ function renderHighlightedText(content, blockId, highlights) {
   return nodes;
 }
 
-function renderReaderHighlightedText(content, highlights) {
+function renderReaderHighlightedText(content, blockId, blockOffset, highlights) {
   const text = String(content || '');
+  if (!blockId) return text;
   const matches = (highlights || [])
-    .map(item => item.sentence_text)
-    .filter(Boolean)
-    .map(sentence => ({ sentence, start: text.indexOf(sentence) }))
-    .filter(item => item.start >= 0)
-    .sort((a, b) => a.start - b.start);
+    .filter(item => item.block_id === blockId
+      && Number.isInteger(item.start_offset)
+      && Number.isInteger(item.end_offset)
+      && item.start_offset >= blockOffset
+      && item.end_offset <= blockOffset + text.length
+      && item.end_offset > item.start_offset
+      && text.slice(item.start_offset - blockOffset, item.end_offset - blockOffset) === item.sentence_text)
+    .map(item => ({ item, start: item.start_offset - blockOffset, end: item.end_offset - blockOffset }))
+    .sort((a, b) => a.start - b.start || a.end - b.end);
   if (!matches.length) return text;
   const nodes = [];
   let cursor = 0;
-  matches.forEach((item, index) => {
-    if (item.start < cursor) return;
-    if (item.start > cursor) nodes.push(text.slice(cursor, item.start));
-    nodes.push(<span className="sentence-highlight" key={item.start + '-' + index} title="Altı çizili cümle">{item.sentence}</span>);
-    cursor = item.start + item.sentence.length;
+  matches.forEach(({ item, start, end }) => {
+    if (start < cursor) return;
+    if (start > cursor) nodes.push(text.slice(cursor, start));
+    nodes.push(<span className="sentence-highlight" key={item.id} title="Altı çizili cümle">{text.slice(start, end)}</span>);
+    cursor = end;
   });
   if (cursor < text.length) nodes.push(text.slice(cursor));
   return nodes;
@@ -65,7 +70,7 @@ function renderReaderParagraph(content, blocks, highlights, key) {
   return (
     <div className="reader-paragraph-group" key={key}>
       <p className="reader-attributed-text" data-block-id={block?.id || undefined} data-block-offset={blockOffset}>
-        {renderReaderHighlightedText(content, highlights)}
+        {renderReaderHighlightedText(content, block?.id, blockOffset, highlights)}
       </p>
       {credits && <div className="reader-paragraph-credits" aria-label="Paragraf katkı bilgisi">
         {credits.authorName && <span className="reader-paragraph-credit"><small>YAZAR</small><strong title={credits.authorName}>{credits.authorName}</strong></span>}
@@ -251,7 +256,10 @@ export default function App() {
       readerTurnTimerRef.current = null;
     }
     setReaderTurn(null);
-    setReaderPageIndex(current => Math.min(current, readerMaxPageIndex));
+    setReaderPageIndex(current => {
+      const bounded = Math.min(current, readerMaxPageIndex);
+      return effectiveReaderLayout === 'spread' ? bounded - (bounded % 2) : bounded;
+    });
   }, [effectiveReaderLayout, readerMaxPageIndex]);
 
   useEffect(() => {
@@ -1285,10 +1293,12 @@ export default function App() {
                 <div className="reader-page-prose" ref={readerPageMeasureRef}>{(readerPages[readerPageIndex] || '').split(/\n\s*\n/).filter(Boolean).map((paragraph,index)=>renderReaderParagraph(paragraph, readerParagraphBlocks, sentenceHighlights, 'left-'+index))}</div>
                 <span className="reader-page-number">{readerPageIndex+1}</span>
               </article>
-              <article className="reader-page-sheet page-right">
-                <span className="reader-page-kicker">{readerChapter.title}</span>
-                <div className="reader-page-prose">{(readerPages[readerPageIndex+1] || '').split(/\n\s*\n/).filter(Boolean).map((paragraph,index)=>renderReaderParagraph(paragraph, readerParagraphBlocks, sentenceHighlights, 'right-'+index))}</div>
-                <span className="reader-page-number">{Math.min(readerPageIndex+2,readerPages.length)}</span>
+              <article className="reader-page-sheet page-right" aria-label={readerPages[readerPageIndex+1] ? 'Sağ sayfa' : 'Boş sayfa'}>
+                {readerPages[readerPageIndex+1] && <>
+                  <span className="reader-page-kicker">{readerChapter.title}</span>
+                  <div className="reader-page-prose">{readerPages[readerPageIndex+1].split(/\n\s*\n/).filter(Boolean).map((paragraph,index)=>renderReaderParagraph(paragraph, readerParagraphBlocks, sentenceHighlights, 'right-'+index))}</div>
+                  <span className="reader-page-number">{readerPageIndex+2}</span>
+                </>}
               </article>
               {readerTurn && <div className={'page-flip-overlay ' + readerTurn}><div className="page-flip-front"><span>{readerChapter.title}</span><p>{(readerPages[readerTurn==='forward'?readerPageIndex+1:readerPageIndex] || '').slice(0,450)}</p></div><div className="page-flip-back"></div></div>}
             </div>}

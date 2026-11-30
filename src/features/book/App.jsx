@@ -718,6 +718,32 @@ export default function App() {
   }, [activeStory?.id, activeStory?.title, activeStory?.theme, activeStory?.description, activeStory?.target_words, activeStory?.writing_mode, activeStory?.words_per_turn, activeStory?.turn_duration_seconds, activeStory?.required_phrase]);
 
   useEffect(() => {
+    if (!activeStory || activeStory.writing_mode !== 'word_chain') {
+      setWordChainMembers([]); setWordChainOrder([]); setWordChainStatus(null); return;
+    }
+    let alive = true;
+    (async () => {
+      const { data, error } = await supabase.from('story_members')
+        .select('user_id,role,profiles(display_name)').eq('story_id', activeStory.id).order('joined_at');
+      if (!alive) return;
+      if (error) { setNotice('Kelime zinciri yazarları yüklenemedi: ' + error.message); return; }
+      const members = (data || []).map(row => ({ user_id: row.user_id, role: row.role, display_name: row.profiles?.display_name || 'Yazar' }));
+      setWordChainMembers(members);
+      const { data: orderRows, error: orderError } = await supabase.from('word_chain_order')
+        .select('user_id,position').eq('story_id', activeStory.id).order('position');
+      if (!alive) return;
+      if (orderError) { setNotice('Yazar sırası yüklenemedi: ' + orderError.message); return; }
+      const saved = (orderRows || []).map(row => row.user_id);
+      const ordered = [...saved, ...members.map(member => member.user_id).filter(id => !saved.includes(id))];
+      setWordChainOrder(ordered);
+      const { data: status, error: statusError } = await supabase.rpc('get_word_chain_status', { p_story_id: activeStory.id });
+      if (!alive) return;
+      if (!statusError) setWordChainStatus(status);
+    })();
+    return () => { alive = false; };
+  }, [activeStory?.id, activeStory?.writing_mode, stories.length]);
+
+  useEffect(() => {
     if (!book || settingsDirty) return;
     setSettings({
       title: book.title || '', subtitle: book.subtitle || '', note: book.note || '',

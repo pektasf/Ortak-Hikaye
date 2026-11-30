@@ -1199,7 +1199,6 @@ button,input,select,textarea{max-width:100%}
 /* Large desktop and wide monitors */
 @media(min-width:1440px){
   .workspace-content{width:min(1520px,calc(100% - 96px))}
-  .workspace-grid{grid-template-columns:minmax(260px,310px) minmax(0,1fr);gap:28px}
   .chapter-layout{grid-template-columns:minmax(210px,260px) minmax(0,1fr);gap:28px}
   .focus-mode .chapter-editor{max-width:1360px}
 }
@@ -1207,7 +1206,6 @@ button,input,select,textarea{max-width:100%}
 /* Laptop and compact desktop */
 @media(min-width:1025px) and (max-width:1439px){
   .workspace-content{width:calc(100% - 56px)}
-  .workspace-grid{grid-template-columns:minmax(220px,270px) minmax(0,1fr);gap:20px}
   .chapter-layout{grid-template-columns:minmax(185px,225px) minmax(0,1fr);gap:20px}
   .focus-mode .chapter-editor{max-width:1180px}
 }
@@ -1215,9 +1213,7 @@ button,input,select,textarea{max-width:100%}
 /* Tablet landscape / small laptops */
 @media(min-width:761px) and (max-width:1024px){
   .workspace-content{width:calc(100% - 40px);margin:26px auto 48px}
-  .workspace-grid{grid-template-columns:minmax(190px,230px) minmax(0,1fr);gap:16px}
   .chapter-layout{grid-template-columns:minmax(165px,195px) minmax(0,1fr);gap:14px}
-  .workspace-sidebar,.workspace-main{padding:18px}
   .chapter-sidebar{min-width:0}
   .chapter-nav-item{gap:8px;padding:10px}
   .chapter-editor{gap:11px}
@@ -1234,10 +1230,7 @@ button,input,select,textarea{max-width:100%}
 /* Tablet portrait and large phones: use a vertical workspace, keep the editor
    and controls full-width rather than squeezing a two-column layout. */
 @media(min-width:481px) and (max-width:760px){
-  .workspace-content{width:calc(100% - 32px);margin:22px auto 44px}
-  .workspace-grid,.chapter-layout{grid-template-columns:minmax(0,1fr);gap:14px}
-  .workspace-sidebar,.workspace-main,.chapter-sidebar,.chapter-editor-wrap{grid-column:1/-1;min-width:0}
-  .workspace-sidebar,.workspace-main{padding:18px}
+  .workspace-content{width:calc(100% - 32px);margin:22px auto 44px}.chapter-layout{grid-template-columns:minmax(0,1fr);gap:14px}.chapter-sidebar,.chapter-editor-wrap{grid-column:1/-1;min-width:0}
   .chapter-sidebar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .chapter-sidebar-title,.new-chapter-form,.chapter-sidebar>.empty-small{grid-column:1/-1}
   .chapter-nav-item{min-width:0}
@@ -1270,7 +1263,6 @@ button,input,select,textarea{max-width:100%}
 /* Phones: preserve comfortable touch targets and prevent keyboard/toolbar overflow. */
 @media(max-width:480px){
   .workspace-content{width:calc(100% - 24px);margin:18px auto 36px}
-  .workspace-sidebar,.workspace-main{padding:14px}
   .chapter-sidebar{padding:13px}
   .chapter-nav-item{min-width:0}
   .editor-meta{align-items:flex-start;justify-content:flex-start}

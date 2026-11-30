@@ -1331,6 +1331,14 @@ export default function App() {
 
   async function deleteAuthorPost(postId) {
     if (!window.confirm('Bu paylaşımı silmek istiyor musun?')) return;
+    const { data: media, error: mediaLookupError } = await supabase
+      .from('author_post_media').select('storage_path').eq('post_id', postId).eq('author_id', userId);
+    if (mediaLookupError) { setNotice('Paylaşım görselleri kontrol edilemedi: ' + mediaLookupError.message); return; }
+    const paths = (media || []).map(item => item.storage_path).filter(Boolean);
+    if (paths.length) {
+      const { error: storageError } = await supabase.storage.from('post-media').remove(paths);
+      if (storageError) { setNotice('Görseller silinemedi; paylaşım korunuyor: ' + storageError.message); return; }
+    }
     const { error } = await supabase.from('author_posts').delete().eq('id', postId).eq('author_id', userId);
     if (error) setNotice('Paylaşım silinemedi: ' + error.message);
     else {

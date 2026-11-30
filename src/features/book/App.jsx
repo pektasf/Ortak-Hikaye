@@ -6,6 +6,7 @@ import '../../styles/global.css';
 import '../../styles/editorial-design.css';
 import '../../styles/reader-pagination.css';
 import '../../styles/reference-literary-atelier.css';
+import '../../styles/gemini-editorial-dashboard.css';
 import { findReaderAuthorBlock, findReaderParagraphOffset, getReaderParagraphCredits } from './reader-attribution.js';
 import { normalizeWriterPaste } from './writer-input.js';
 import { readWriterCanvasBlocks, validateWriterBlockOwnership, mergeProtectedBlocksForDraft } from './writer-blocks.js';
@@ -1294,10 +1295,47 @@ export default function App() {
             </div>
           </div>
         </section> : view === 'home' ? <section className="home-page">
-          <div className="home-welcome"><div><span className="eyebrow">KİTAPLIĞIN · YAZAR TOPLULUĞU</span><h1>Her kitabın<br/><em>bir başlangıcı</em> vardır.</h1><p>Fikirlerini hikâyelere dönüştür; tek başına yaz veya başka yazarlarla birlikte büyüt.</p><div className="home-actions"><button className="button" onClick={()=>setView('workspace')}>{stories.length ? 'Çalışma alanına git' : 'İlk hikâyeni oluştur'} <span>→</span></button><button className="button light" onClick={()=>setView('reader')}>Kitabı oku</button></div></div><div className="home-book-object" aria-hidden="true"><div className="home-book-spine"></div><div className="home-book-cover"><small>ORTAK ROMAN</small><span>✦</span><strong>{book?.title || 'Bir hikâye, birçok ses'}</strong><i>Birlikte yazılan hikâyeler</i></div></div></div>
-          <div className="home-section-head"><div><span className="eyebrow">SENİN KÜTÜPHANEN</span><h2>Hikâyelerine dön</h2><p className="home-library-count">{stories.length} hikâye · {stories.filter(story=>story.owner_id===userId).length} tanesi sana ait</p></div><button className="text-button" onClick={()=>setView('workspace')}>Tüm hikâyeler →</button></div>
-          <div className="home-story-grid">{stories.slice(0,3).map((story,i)=><button className={'home-story-card cover-tone-'+i} key={story.id} aria-label={story.title+' hikâyesini aç'} onClick={()=>{setActiveStoryId(story.id);setView('workspace');}}><span className="home-story-symbol">✦</span><strong>{story.title}</strong><small>{story.description || 'Birlikte yazılmayı bekleyen bir hikâye'}</small><span className="home-story-owner">{story.owner_id===userId ? 'SENİN HİKÂYEN' : 'KATILDIĞIN HİKÂYE'}</span></button>)}{!stories.length&&<div className="home-library-empty"><span>✦</span><div><strong>Kitaplığın henüz boş.</strong><p>İlk hikâyeni başlatabilir veya bir davet bağlantısıyla başka bir hikâyeye katılabilirsin.</p></div><button className="button" onClick={()=>setView('workspace')}>Hikâye oluşturmaya başla →</button></div>}</div>
-          <div className="home-community-strip"><div><span className="eyebrow">YAZAR TOPLULUĞU</span><h2>Yeni bir ses keşfet.</h2><p>Yazarları bul, takip et ve hikâyelerine davet et.</p></div><button className="button" onClick={()=>setView('discover')}>Yazarları keşfet →</button></div>
+          <div className="home-welcome">
+            <div>
+              <span className="eyebrow">✧ KOLEKTİF NOVELLA ATÖLYESİ · BİRLİKTE YAZ, BİRLİKTE BÜYÜT</span>
+              <h1>Aynı masada buluşan<br/>kalemlerin <em>ortak romanı.</em></h1>
+              <p>Her yazar sırası geldiğinde hikâyenin atmosferini devralır, bölüm kurgusunu derinleştirir ve kelime hedefine doğru yeni bir yaprak çevirir. Dilerseniz yazar izlerini takip edin, dilerseniz tek bir roman sayfası gibi okuyun.</p>
+              <div className="home-actions">
+                <button className="button" onClick={()=>setView('reader')}>▣ Kitabı 3D Ciltte Aç</button>
+                <button className="button light" onClick={()=>setView('workspace')}>⊕ Yeni Eser Başlat</button>
+              </div>
+            </div>
+            <div className="home-book-object">
+              <div className="home-book-cover">
+                <small>AKTİF ATÖLYE ESERİ</small>
+                <strong>{activeStory?.title || book?.title || 'İlk ortak hikâyen'}</strong>
+                <i>{activeStory?.description || 'Birlikte yazılmayı bekleyen yeni bir hikâye. Her yazar bu dünyaya kendi sesini katabilir.'}</i>
+                <div className="home-feature-progress">
+                  <span>{chapters.length} bölüm</span>
+                  <b>{storyWordCount.toLocaleString('tr-TR')} / {storyWordLimit > 0 ? storyWordLimit.toLocaleString('tr-TR') + ' kelime' : 'sınırsız'}</b>
+                  <div><i style={{width: storyWordLimit > 0 ? Math.min(100, storyWordCount / storyWordLimit * 100) + '%' : (storyWordCount ? '8%' : '0%')}}/></div>
+                </div>
+                <button className="text-button" onClick={()=>{if(activeStory)setView('reader');else setView('workspace');}}>{activeStory ? 'Sayfaları çevir ↗' : 'İlk eseri oluştur ↗'}</button>
+              </div>
+            </div>
+          </div>
+          <div className="home-metrics">
+            <article><span>✎</span><strong>{totalWords.toLocaleString('tr-TR')}</strong><small>Toplam yazılan kelime</small></article>
+            <article><span>▤</span><strong>{stories.length}</strong><small>Atölyedeki eserler</small></article>
+            <article><span>◉</span><strong>{stories.filter(story=>story.owner_id===userId).length}</strong><small>Sana ait eserler</small></article>
+            <article><span>▣</span><strong>{publishedChapters}</strong><small>Yayınlanan bölümler</small></article>
+          </div>
+          <div className="home-section-head">
+            <div><span className="eyebrow">CANLI MÜREKKEP AKIŞI</span><h2>Atölyedeki Eserler</h2><p className="home-library-count">{stories.length} hikâye · {stories.filter(story=>story.owner_id===userId).length} tanesi sana ait</p></div>
+            <button className="text-button" onClick={()=>setView('workspace')}>Tüm eserleri gör →</button>
+          </div>
+          <div className="home-story-grid">
+            {stories.slice(0,3).map((story,i)=><button className={'home-story-card cover-tone-'+i} key={story.id} aria-label={story.title+' hikâyesini aç'} onClick={()=>{setActiveStoryId(story.id);setView('workspace');}}>
+              <span className="home-story-symbol">✦</span><strong>{story.title}</strong><small>{story.description || 'Birlikte yazılmayı bekleyen bir hikâye'}</small><span className="home-story-owner">{story.owner_id===userId ? 'SENİN ESERİN' : 'KATILDIĞIN ESER'}</span>
+            </button>)}
+            {!stories.length&&<div className="home-library-empty"><span>✦</span><div><strong>Atölye henüz boş.</strong><p>İlk ortak hikâyeni başlat veya davet bağlantısıyla başka bir esere katıl.</p></div><button className="button" onClick={()=>setView('workspace')}>Yeni eser başlat →</button></div>}
+          </div>
+          <div className="home-community-strip"><div><span className="eyebrow">YAZAR TOPLULUĞU</span><h2>Her ses, hikâyeyi değiştirir.</h2><p>Yazarları keşfet, yeni seslerle tanış ve hikâyene davet et.</p></div><button className="button light" onClick={()=>setView('discover')}>Yazarları keşfet →</button></div>
         </section> : <>
         <section className="workspace-heading">
           <div><span className="eyebrow">YAZAR ÇALIŞMA ALANI</span><h1>{book?.title || 'Ortak Roman'}</h1><p>{book?.subtitle || 'Bir hikâye, birçok ses'}</p></div>

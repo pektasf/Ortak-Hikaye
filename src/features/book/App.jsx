@@ -496,15 +496,17 @@ export default function App() {
     if (!supabase || !session || !authorized) return;
     const [bookResult, storyResult] = await Promise.all([
       supabase.from('books').select('*').limit(1).maybeSingle(),
-      supabase.from('stories').select('id,title,description,theme,status,owner_id,target_words,created_at,updated_at').order('updated_at', { ascending: false })
+      supabase.from('stories').select('id,title,description,theme,status,owner_id,target_words,writing_mode,words_per_turn,turn_duration_seconds,required_phrase,mode_settings,created_at,updated_at').order('updated_at', { ascending: false })
     ]);
     if (bookResult.error) setNotice('Kitap bilgisi yüklenemedi: ' + bookResult.error.message);
     else if (bookResult.data) setBook(bookResult.data);
     if (storyResult.error) setNotice('Hikâyeler yüklenemedi: ' + storyResult.error.message);
     else {
-      setStories(storyResult.data || []);
-      // Never open an existing story automatically. The user chooses one explicitly.
-      setActiveStoryId('');
+      const nextStories = storyResult.data || [];
+      setStories(nextStories);
+      // Keep the user's explicit selection across Realtime refreshes.
+      // An empty initial selection remains empty, so existing stories are never auto-opened.
+      setActiveStoryId(current => current && nextStories.some(item => item.id === current) ? current : '');
     }
   }
 
@@ -598,7 +600,7 @@ export default function App() {
     const acquire = async () => {
       const { data, error } = await supabase.rpc('acquire_chapter_writing_lock', { p_chapter_id: activeChapterId });
       if (!alive) return;
-      if (error) { setLoadingChapterContent(false); setWritingLock({ acquired:false, display_name:'Başka bir yazar', error:error.message }); return; }
+      if (error) { setLoadingChapterContent(false); setWritingLock({ acquired:false, display_name:'Yazma izni alınamadı', error:error.message }); setNotice('Yazma izni alınamadı: ' + error.message); return; }
       ownsLock = Boolean(data?.acquired && data.user_id === userId);
       setWritingLock(data);
       if (!data?.acquired) setLoadingChapterContent(false);
@@ -1196,8 +1198,10 @@ export default function App() {
       setEditorStatus('draft');
       setEditorDirty(false);
       setShowRevisions(false);
+      setWritingLock(null);
+      setLoadingChapterContent(true);
       setFocusMode(true);
-      setNotice('Yeni bölüm açıldı. Yazmaya başlayabilirsin.');
+      setNotice('Yeni bölüm açıldı. Yazma izni alınıyor…');
     }
     setStoryBusy(false);
   }
@@ -2004,8 +2008,8 @@ export default function App() {
                           <div className="private-writing-animation"><span className="private-writing-pencil">✎</span><span className="private-writing-line line-one"/><span className="private-writing-line line-two"/><span className="private-writing-line line-three"/></div>
                           <span className="eyebrow">ÖZEL YAZIM ALANI</span>
                           <h3>{!writingPresenceReady && !focusMode ? 'Yazma durumu kontrol ediliyor…' : (writingLock?.display_name || activeWritingLocks[activeChapterId]?.display_name || 'Bir yazar') + ' şu anda yazıyor.'}</h3>
-                          <p>Bu bölümün metni yazım tamamlanıp kaydedilene kadar diğer yazarlara gösterilmez.</p>
-                          <span className="private-writing-lock">▣ Bölüm geçici olarak kilitli</span>
+                          <p>{writingLock?.error ? 'Yazma izni alınırken bir sorun oluştu: ' + writingLock.error : 'Bu bölümün metni yazım tamamlanıp kaydedilene kadar diğer yazarlara gösterilmez.'}</p>
+                          <span className="private-writing-lock">▣ {writingLock?.error ? 'Yazma izni kontrol edilmeli' : 'Bölüm geçici olarak kilitli'}</span>
                         </div> : !focusMode ? <div className="chapter-read-preview"><span className="eyebrow">OKUMA ÖNİZLEMESİ</span>{editorBlocks.length ? editorBlocks.map((block,index)=><p key={block.id || 'preview-'+index}>{block.content}</p>) : editorContent.trim() ? editorContent.split(/\n\s*\n/).filter(text=>text.trim()).map((paragraph,index)=><p key={'preview-fallback-'+index}>{paragraph}</p>) : <p className="chapter-preview-empty">Bu bölümde henüz kaydedilmiş metin yok. Yazmaya başlamak için “Yazmaya devam et” seçeneğini kullan.</p>}</div> : <><div className="writer-paragraph-tools" role="toolbar" aria-label="Paragraf düzenleme">
                         <span>Paragraf işlemleri</span>
                         <button type="button" disabled={!writingLock?.acquired} onMouseDown={e=>e.preventDefault()} onClick={()=>applyWriterParagraphAction('add')}>＋ Paragraf ekle</button>

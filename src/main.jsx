@@ -1,7 +1,6 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './features/book/App.jsx';
-import './styles/tokens.css';
 
 class AppErrorBoundary extends React.Component {
   constructor(props) {

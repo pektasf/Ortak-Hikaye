@@ -1,0 +1,21 @@
+/* Cross-screen stability layer.
+   Keep this file last in the application stylesheet order. These rules resolve
+   known cascade conflicts without rewriting legacy feature styles. */
+:root { color-scheme: light; }
+html.dark { color-scheme: dark; }
+.workspace-grid { align-items: start; }
+.workspace-sidebar {
+  position: static !important; inset: auto !important; z-index: auto !important;
+  align-self: start; max-height: none !important; overflow: visible !important; min-width: 0;
+}
+.workspace-main,.chapter-layout,.chapter-editor-wrap,.chapter-sidebar { min-width: 0; }
+.story-settings-form,.workspace-main,.chapter-editor-wrap { position: relative; z-index: 0; }
+.chapter-read-preview {
+  box-sizing: border-box; min-height: min(280px,40vh); max-height: min(560px,68vh);
+  overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
+}
+.chapter-read-preview>.eyebrow {
+  position: static; top: auto; z-index: auto; width: auto; max-width: 100%; margin: 0 0 22px;
+}
+@media(max-width:860px){.chapter-read-preview{min-height:min(240px,36vh);max-height:58vh}}
+@media(max-width:600px){.chapter-read-preview{min-height:min(200px,34vh);max-height:54vh}}

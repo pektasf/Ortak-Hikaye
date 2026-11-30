@@ -163,6 +163,8 @@ export default function App() {
   const [storyThemeDraft, setStoryThemeDraft] = useState('');
   const [storyDescriptionDraft, setStoryDescriptionDraft] = useState('');
   const [storyTargetWordsDraft, setStoryTargetWordsDraft] = useState(0);
+  const [storyWritingModeDraft, setStoryWritingModeDraft] = useState('collaborative');
+  const [newStoryWritingMode, setNewStoryWritingMode] = useState('collaborative');
   const [storySettingsBusy, setStorySettingsBusy] = useState(false);
   const [storyTitleBusy, setStoryTitleBusy] = useState(false);
   const [readerAuthors, setReaderAuthors] = useState([]);
@@ -696,8 +698,9 @@ export default function App() {
       setStoryThemeDraft(activeStory.theme || '');
       setStoryDescriptionDraft(activeStory.description || '');
       setStoryTargetWordsDraft(activeStory.target_words ?? 0);
+      setStoryWritingModeDraft(activeStory.writing_mode || 'collaborative');
     }
-  }, [activeStory?.id, activeStory?.title, activeStory?.theme, activeStory?.description, activeStory?.target_words]);
+  }, [activeStory?.id, activeStory?.title, activeStory?.theme, activeStory?.description, activeStory?.target_words, activeStory?.writing_mode]);
 
   useEffect(() => {
     if (!book || settingsDirty) return;
@@ -787,7 +790,7 @@ export default function App() {
     if (error) setNotice('Hikâye oluşturulamadı: ' + error.message);
     else {
       const { data: configured, error: configError } = await supabase.from('stories').update({
-        theme: newStoryTheme.trim(), target_words: targetWords
+        theme: newStoryTheme.trim(), target_words: targetWords, writing_mode: newStoryWritingMode, mode_settings: {}
       }).eq('id', data.id).select().single();
       const createdStory = configError ? data : configured;
       setStories(items => [createdStory, ...items]);
@@ -796,6 +799,7 @@ export default function App() {
       setNewStoryDescription('');
       setNewStoryTheme('');
       setNewStoryTargetWords(0);
+      setNewStoryWritingMode('collaborative');
       setNotice(configError ? 'Hikâye oluşturuldu ancak tema ve kelime ayarları kaydedilemedi: ' + configError.message : 'Hikâyen oluşturuldu. Tema ve kelime sınırı kaydedildi. İlk bölümünü ekleyebilirsin.');
     }
     setStoryBusy(false);
@@ -1184,12 +1188,12 @@ export default function App() {
     setStorySettingsBusy(true);
     const { data, error } = await supabase.from('stories').update({
       theme: storyThemeDraft.trim(), description: storyDescriptionDraft.trim(),
-      target_words: targetWords, updated_at: new Date().toISOString()
+      target_words: targetWords, writing_mode: storyWritingModeDraft, updated_at: new Date().toISOString()
     }).eq('id', activeStory.id).select().single();
     if (error) setNotice('Hikâye ayarları kaydedilemedi: ' + error.message);
     else {
       setStories(items => items.map(item => item.id === data.id ? data : item));
-      setNotice('Hikâye konusu, açıklaması ve kelime sınırı kaydedildi.');
+      setNotice('Hikâye modu, konusu, açıklaması ve kelime sınırı kaydedildi.');
     }
     setStorySettingsBusy(false);
   }
@@ -1639,6 +1643,14 @@ export default function App() {
                 <input required maxLength={120} value={newStoryTitle} onChange={e => setNewStoryTitle(e.target.value)} placeholder="Hikâyenin adı" aria-label="Yeni hikâye adı"/>
                 <textarea rows={2} maxLength={600} value={newStoryDescription} onChange={e => setNewStoryDescription(e.target.value)} placeholder="Kısa açıklama (isteğe bağlı)" aria-label="Hikâye açıklaması"/>
                 <textarea rows={2} maxLength={1200} value={newStoryTheme} onChange={e => setNewStoryTheme(e.target.value)} placeholder="Konu / tema / hikâyenin dünyası (isteğe bağlı)" aria-label="Hikâye konusu ve teması"/>
+                <label className="story-mode-field">Yazma biçimi
+                  <select value={newStoryWritingMode} onChange={e=>setNewStoryWritingMode(e.target.value)}>
+                    <option value="collaborative">Ortak hikâye — aynı metin</option>
+                    <option value="parallel">Aynı tema, farklı hikâyeler</option>
+                    <option value="word_chain">Canlı kelime zinciri</option>
+                  </select>
+                  <small>{newStoryWritingMode==='collaborative'?'Yazarlar aynı hikâyenin bölümlerini birlikte geliştirir.':newStoryWritingMode==='parallel'?'Her yazar kendi metnini hazırlar; tamamlanana kadar diğer katılımcılara açılmaz.':'Katılımcılar sırayla belirlenen kelime sayısı kadar yazar.'}</small>
+                </label>
                 <label className="story-create-limit">Hikâye kelime sınırı <input type="number" min="0" max="1000000" step="100" value={newStoryTargetWords} onChange={e => setNewStoryTargetWords(e.target.value)}/><small>0 = sınırsız</small></label>
                 <button className="button full" disabled={storyBusy || !newStoryTitle.trim() || !book?.id}>{storyBusy ? 'Oluşturuluyor…' : '+ Hikâye oluştur'}</button>
               </form>
@@ -1653,7 +1665,15 @@ export default function App() {
               </div>
 
               {isStoryOwner && <form className="story-target-control story-settings-form" onSubmit={saveStorySettings}>
-                <div className="story-settings-grid"><label>Hikâye konusu / teması<textarea rows={2} maxLength={1200} value={storyThemeDraft} onChange={e=>setStoryThemeDraft(e.target.value)} placeholder="Örn. İstanbul'da geçen psikolojik gerilim; yalnızlık, güven ve sırlar"/></label><label>Hikâye açıklaması<textarea rows={2} maxLength={600} value={storyDescriptionDraft} onChange={e=>setStoryDescriptionDraft(e.target.value)} placeholder="Okura ve yazarlara kısa açıklama"/></label></div>
+                <div className="story-settings-grid"><label>Hikâye konusu / teması<textarea rows={2} maxLength={1200} value={storyThemeDraft} onChange={e=>setStoryThemeDraft(e.target.value)} placeholder="Örn. İstanbul'da geçen psikolojik gerilim; yalnızlık, güven ve sırlar"/></label>
+                  <label className="story-mode-field">Yazma biçimi
+                    <select value={storyWritingModeDraft} onChange={e=>setStoryWritingModeDraft(e.target.value)}>
+                      <option value="collaborative">Ortak hikâye — aynı metin</option>
+                      <option value="parallel">Aynı tema, farklı hikâyeler</option>
+                      <option value="word_chain">Canlı kelime zinciri</option>
+                    </select>
+                    <small>{storyWritingModeDraft==='collaborative'?'Yazarlar aynı hikâyenin bölümlerini birlikte geliştirir.':storyWritingModeDraft==='parallel'?'Her yazar kendi metnini hazırlar; tamamlanana kadar diğer katılımcılara açılmaz.':'Katılımcılar sırayla belirlenen kelime sayısı kadar yazar.'}</small>
+                  </label><label>Hikâye açıklaması<textarea rows={2} maxLength={600} value={storyDescriptionDraft} onChange={e=>setStoryDescriptionDraft(e.target.value)} placeholder="Okura ve yazarlara kısa açıklama"/></label></div>
                 <div className="story-settings-footer"><label>Hikâye kelime sınırı <input type="number" min="0" max="1000000" step="100" value={storyTargetWordsDraft} onChange={e=>setStoryTargetWordsDraft(e.target.value)}/><small>0 = sınırsız · Mevcut: {storyWordCount.toLocaleString('tr-TR')} kelime</small></label><button className="button light" disabled={storySettingsBusy}>{storySettingsBusy ? 'Kaydediliyor…' : 'Hikâye ayarlarını kaydet'}</button></div>
               </form>}
               <div className="chapter-layout">

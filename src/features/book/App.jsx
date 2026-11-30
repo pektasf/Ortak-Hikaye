@@ -158,7 +158,7 @@ export default function App() {
   const [settingsDirty, setSettingsDirty] = useState(false);
   const [settingsBusy, setSettingsBusy] = useState(false);
   const [stories, setStories] = useState([]);
-  const [activeStoryId, setActiveStoryId] = useState(() => { try { return window.localStorage.getItem('ortak_roman_active_story') || ''; } catch { return ''; } });
+  const [activeStoryId, setActiveStoryId] = useState('');
   const [storyTitleDraft, setStoryTitleDraft] = useState('');
   const [storyThemeDraft, setStoryThemeDraft] = useState('');
   const [storyDescriptionDraft, setStoryDescriptionDraft] = useState('');
@@ -496,11 +496,8 @@ export default function App() {
     if (storyResult.error) setNotice('Hikâyeler yüklenemedi: ' + storyResult.error.message);
     else {
       setStories(storyResult.data || []);
-      setActiveStoryId(current => {
-        let savedStory = current;
-        if (!savedStory) { try { savedStory = window.localStorage.getItem('ortak_roman_active_story') || ''; } catch {} }
-        return (storyResult.data || []).some(item => item.id === savedStory) ? savedStory : (storyResult.data?.[0]?.id || '');
-      });
+      // Never open an existing story automatically. The user chooses one explicitly.
+      setActiveStoryId('');
     }
   }
 
@@ -700,6 +697,7 @@ export default function App() {
     try {
       window.localStorage.setItem('ortak_roman_view', view);
       if (activeStoryId) window.localStorage.setItem('ortak_roman_active_story', activeStoryId);
+      else window.localStorage.removeItem('ortak_roman_active_story');
       if (activeChapterId) window.localStorage.setItem('ortak_roman_active_chapter', activeChapterId);
     } catch {}
   }, [view, activeStoryId, activeChapterId]);
@@ -870,6 +868,11 @@ export default function App() {
     else {
       const { data: configured, error: configError } = await supabase.from('stories').update({
         theme: newStoryTheme.trim(), target_words: targetWords, writing_mode: newStoryWritingMode,
+        mode_settings: newStoryWritingMode === 'word_chain' ? {
+          words_per_turn: Number(newStoryWordsPerTurn),
+          turn_duration_seconds: Number(newStoryTurnDuration),
+          required_phrase: newStoryRequiredPhrase.trim()
+        } : newStoryWritingMode === 'parallel' ? { reveal_policy: 'after_all_submitted' } : {},
         ...(newStoryWritingMode === 'word_chain' ? {
           words_per_turn: Number(newStoryWordsPerTurn),
           turn_duration_seconds: Number(newStoryTurnDuration),
@@ -1057,7 +1060,7 @@ export default function App() {
     else {
       const remaining = stories.filter(item => item.id !== activeStory.id);
       setStories(remaining);
-      setActiveStoryId(remaining[0]?.id || '');
+      setActiveStoryId('');
       setChapters([]); setActiveChapterId('');
       setEditorTitle(''); setEditorContent(''); setEditorDirty(false); setFocusMode(false);
       setNotice('Hikâye ve ona bağlı kayıtlar silindi.');
@@ -1290,6 +1293,11 @@ export default function App() {
     const { data, error } = await supabase.from('stories').update({
       theme: storyThemeDraft.trim(), description: storyDescriptionDraft.trim(),
       target_words: targetWords, writing_mode: storyWritingModeDraft,
+      mode_settings: storyWritingModeDraft === 'word_chain' ? {
+        words_per_turn: Number(storyWordsPerTurnDraft),
+        turn_duration_seconds: Number(storyTurnDurationDraft),
+        required_phrase: storyRequiredPhraseDraft.trim()
+      } : storyWritingModeDraft === 'parallel' ? { reveal_policy: 'after_all_submitted' } : {},
       ...(storyWritingModeDraft === 'word_chain' ? {
         words_per_turn: Number(storyWordsPerTurnDraft),
         turn_duration_seconds: Number(storyTurnDurationDraft),
@@ -1761,7 +1769,7 @@ export default function App() {
                   </button>
                   <button type="button" className="new-story-mode-card" onClick={() => {setNewStoryWritingMode('parallel');setNewStoryModeChosen(true);}}>
                     <span className="new-story-mode-number">02 · AYRI SESLER</span><strong>Aynı tema, farklı hikâyeler</strong>
-                    <small>Herkes aynı temadan yola çıkarak kendi hikâyesini yazar. Metinler, belirlenen tamamlanma koşulundan sonra birlikte açılır.</small>
+                    <small>Herkes aynı temadan yola çıkarak kendi hikâyesini yazar. Her katılımcı kendi anlatısını bağımsız biçimde geliştirir.</small>
                     <span className="new-story-mode-action">Bu biçimi seç →</span>
                   </button>
                   <button type="button" className="new-story-mode-card" onClick={() => {setNewStoryWritingMode('word_chain');setNewStoryModeChosen(true);}}>
@@ -1770,7 +1778,7 @@ export default function App() {
                     <span className="new-story-mode-action">Bu biçimi seç →</span>
                   </button>
                 </div>
-                <p className="new-story-mode-note">Not: Bu seçim şu anda eserin yazma biçimini kaydeder. Farklı hikâyelerin gizli tutulup toplu açılması ve kelime zincirinin sıra/limit denetimleri sonraki geliştirme aşamasında etkinleştirilecek.</p>
+                <p className="new-story-mode-note">Yazma biçimini seçtikten sonra eser bilgilerini doldurabilir, katılımcıları davet ederek yazmaya başlayabilirsin.</p>
               </> : <>
                 <div className="new-story-selected-mode">
                   <span>SEÇİLEN YAZMA BİÇİMİ</span>
@@ -1926,7 +1934,21 @@ export default function App() {
                   </form> : <div className="chapter-empty"><span>✳</span><h3>İlk bölümü yazmaya başla.</h3><p>Bu hikâyeye bir bölüm ekle; davet ettiğin yazarlar da birlikte geliştirebilir.</p></div>}
                 </div>
               </div>
-            </> : <div className="chapter-empty welcome-empty"><span>✦</span><h2>Bir hikâyeyle başlayalım.</h2><p>Soldaki alandan yeni bir hikâye oluştur. Her hikâyenin kendi yazarları, davetleri ve bölümleri olacak.</p></div>}
+            </> : <div className="workspace-start-panel">
+              <div className="workspace-start-intro"><span className="eyebrow">YAZARLIK ATÖLYESİ</span><h2>Nasıl bir hikâye yazmak istersin?</h2><p>Bir yazma biçimi seç. Her seçeneğin çalışma düzeni farklı; sana uygun olanı seçerek başlayabilirsin.</p></div>
+              <div className="workspace-mode-cards">
+                <button type="button" className="workspace-mode-card" onClick={() => {setNewStoryWritingMode('collaborative');setNewStoryModeChosen(true);}}>
+                  <span className="workspace-mode-card-top"><span>01</span><span>ORTAK ÜRETİM</span></span><span className="workspace-mode-icon">✍</span><strong>Ortak hikâye</strong><p>Herkes aynı hikâyeyi, aynı metin üzerinde birlikte yazar. Bölümler ortak bir eserde birleşir.</p><span className="workspace-mode-cta">Bu türle başla <b>→</b></span>
+                </button>
+                <button type="button" className="workspace-mode-card" onClick={() => {setNewStoryWritingMode('parallel');setNewStoryModeChosen(true);}}>
+                  <span className="workspace-mode-card-top"><span>02</span><span>AYRI SESLER</span></span><span className="workspace-mode-icon">◫</span><strong>Aynı tema, farklı hikâyeler</strong><p>Herkes aynı temadan kendi hikâyesini yazar. Katılımcılar aynı temadan yola çıkarak birbirinden bağımsız hikâyeler oluşturur.</p><span className="workspace-mode-cta">Bu türle başla <b>→</b></span>
+                </button>
+                <button type="button" className="workspace-mode-card" onClick={() => {setNewStoryWritingMode('word_chain');setNewStoryModeChosen(true);}}>
+                  <span className="workspace-mode-card-top"><span>03</span><span>SIRAYLA YAZIM</span></span><span className="workspace-mode-icon">↝</span><strong>Canlı kelime zinciri</strong><p>Yazarlar belirlenen sırayla, tur başına kelime sınırı ve süre içinde aynı hikâyeyi devam ettirir.</p><span className="workspace-mode-cta">Bu türle başla <b>→</b></span>
+                </button>
+              </div>
+              {stories.length > 0 && <div className="workspace-existing-hint"><span>Mevcut eserlerin soldaki listede.</span><span>Bir eseri açmak için adına tıklaman yeterli.</span></div>}
+            </div>}
           </section>
         </section>
         {role === 'owner' && <section className="panel settings-panel workspace-settings">

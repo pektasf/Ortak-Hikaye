@@ -1293,33 +1293,46 @@ button,input,select,textarea{max-width:100%}
 }
 
 
-/* Restore predictable document scrolling outside the full-screen writing studio. */
+/* Use the document viewport as the single page scroll container.
+   Keeping overflow-y:auto on both html and body creates nested scroll roots
+   in Chromium and can make the page appear unable to scroll. */
 html:not(.writing-studio-active) {
   min-height: 100%;
-  overflow-y: auto !important;
+  height: auto;
+  overflow-x: hidden !important;
+  overflow-y: scroll !important;
   overscroll-behavior-y: auto;
 }
 
 html:not(.writing-studio-active) body {
   min-height: 100%;
-  height: auto;
-  overflow-x: clip;
-  overflow-y: auto !important;
+  height: auto !important;
+  margin: 0;
+  overflow-x: clip !important;
+  overflow-y: visible !important;
   overscroll-behavior-y: auto;
 }
 
-.app-shell {
-  min-height: 100vh;
+html:not(.writing-studio-active) #root {
   min-height: 100svh;
-  overflow-x: clip;
-  overflow-y: visible;
+  height: auto !important;
+  overflow-x: clip !important;
+  overflow-y: visible !important;
 }
 
-#main-content {
+html:not(.writing-studio-active) .app-shell {
+  min-height: 100vh;
+  min-height: 100svh;
+  height: auto !important;
+  overflow-x: clip !important;
+  overflow-y: visible !important;
+}
+
+html:not(.writing-studio-active) #main-content {
   display: flow-root;
   min-height: 1px;
 }
 
-.site-footer {
+html:not(.writing-studio-active) .site-footer {
   clear: both;
 }

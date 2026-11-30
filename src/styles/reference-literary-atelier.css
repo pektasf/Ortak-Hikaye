@@ -33,7 +33,7 @@ h1,h2,h3,h4,.workspace-heading h1,.story-heading h2,.profile-page h1,.reader-pag
   font-family:var(--font-display);font-weight:600;letter-spacing:-.025em;color:var(--editorial-ink)
 }
 p{color:inherit}
-.panel,.workspace-sidebar,.workspace-main,.author-card,.profile-edit-card,.profile-stat-card,.login-panel{
+.panel, .author-card, .profile-edit-card, .profile-stat-card, .login-panel{
   background:var(--editorial-paper);border:1px solid var(--editorial-line);border-radius:14px;box-shadow:var(--shadow-card)
 }
 .panel{padding:clamp(22px,3vw,34px)}
@@ -104,10 +104,6 @@ label{color:var(--editorial-muted)}
 .workspace-heading h1{font:600 clamp(38px,5vw,58px)/.98 var(--font-display)}
 .workspace-heading p{color:var(--editorial-muted);font:italic 17px var(--font-reading)}
 .workspace-stats{font:500 11px var(--font-mono);color:var(--editorial-muted)}
-.workspace-grid{gap:24px}
-.workspace-sidebar,.workspace-main{border-radius:5px;background:var(--editorial-paper);border-color:var(--editorial-line)}
-.workspace-sidebar{padding:22px}
-.workspace-main{padding:clamp(24px,3vw,40px)}
 .sidebar-heading,.chapter-sidebar-title{font:600 10px var(--font-mono);letter-spacing:.14em;color:var(--editorial-terracotta)}
 .story-nav-item{border-radius:5px;border:1px solid transparent}
 .story-nav-item.active{background:var(--editorial-card);box-shadow:inset 3px 0 var(--editorial-terracotta)}
@@ -168,8 +164,6 @@ html.dark .reader-scroll-sheet,html.dark .reader-page-sheet{background:#1B1B26!i
   .topbar{padding-inline:20px}
   .app-navigation{background:#38251F}
   .workspace-content{margin-top:24px}
-  .workspace-grid{grid-template-columns:1fr}
-  .workspace-sidebar{position:static;max-height:none}
 }
 @media(max-width:600px){
   body{background-size:16px 16px}
@@ -184,7 +178,6 @@ html.dark .reader-scroll-sheet,html.dark .reader-page-sheet{background:#1B1B26!i
   .home-welcome{padding:28px 22px;min-height:0}
   .home-welcome h1{font-size:clamp(52px,14vw,72px)}
   .home-book-object{height:245px;transform:scale(.82) rotate(2deg);transform-origin:center}
-  .workspace-main,.workspace-sidebar{padding:17px 14px}
   .chapter-title-input{font-size:29px!important}
   .writer-rich-canvas{font-size:19px!important}
   .reader-front-cover{min-height:440px;padding:35px 22px}
@@ -244,17 +237,6 @@ html.dark .reader-page-sheet{background:#1B1B26!important}
 .header-guest-tools{display:flex;align-items:center;gap:16px}
 @media(max-width:860px){.nav-account{grid-template-columns:repeat(3,minmax(0,1fr))}.nav-theme-toggle{justify-content:center;min-width:0}.nav-theme-toggle small{font-size:9px}}
 @media(max-width:480px){.header-guest-tools .eyebrow{font-size:8px;letter-spacing:.1em}.header-guest-tools{gap:8px}}
-
-
-/* Fix: keep the story library/sidebar in normal document flow while scrolling.
-   The legacy workspace rule used position:sticky, causing the story list to
-   overlap settings and chapter content on long pages. */
-.workspace-sidebar{
-  position:static!important;
-  top:auto!important;
-  z-index:auto!important;
-  align-self:start;
-}
 .workspace-settings,.story-settings-form,.settings-panel{
   position:relative;
   z-index:0;

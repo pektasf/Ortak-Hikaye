@@ -238,6 +238,7 @@ export default function App() {
   const [draftSaveState, setDraftSaveState] = useState('idle');
   const draftSaveTimerRef = useRef(null);
   const draftRestorePromptRef = useRef(new Set());
+  const focusRestoreCheckedRef = useRef(false);
   const [readerTurn, setReaderTurn] = useState(null);
   const [isCompactReader, setIsCompactReader] = useState(() =>
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
@@ -249,6 +250,41 @@ export default function App() {
   const userId = session?.user?.id;
   const activeStory = stories.find(item => item.id === activeStoryId) || null;
   const activeChapter = chapters.find(item => item.id === activeChapterId) || null;
+
+  // Restore an interrupted writing session after a page refresh, but only in the
+  // same tab, for the same signed-in author and the same chapter.
+  useEffect(() => {
+    if (!authorized || !userId || !activeChapterId || focusRestoreCheckedRef.current) return;
+    focusRestoreCheckedRef.current = true;
+    try {
+      const saved = JSON.parse(window.sessionStorage.getItem('ortak_roman_writing_session') || 'null');
+      if (saved?.user_id === userId && saved?.chapter_id === activeChapterId) {
+        setLoadingChapterContent(true);
+        setFocusMode(true);
+      } else if (saved) {
+        window.sessionStorage.removeItem('ortak_roman_writing_session');
+      }
+    } catch {
+      try { window.sessionStorage.removeItem('ortak_roman_writing_session'); } catch {}
+    }
+  }, [authorized, userId, activeChapterId]);
+
+  useEffect(() => {
+    if (!authorized || !userId || !activeChapterId) return;
+    try {
+      const key = 'ortak_roman_writing_session';
+      if (focusMode) {
+        window.sessionStorage.setItem(key, JSON.stringify({ user_id: userId, chapter_id: activeChapterId }));
+      } else {
+        const saved = JSON.parse(window.sessionStorage.getItem(key) || 'null');
+        if (saved?.user_id === userId && saved?.chapter_id === activeChapterId) {
+          window.sessionStorage.removeItem(key);
+        }
+      }
+    } catch {
+      // Session restoration is an enhancement; writing and autosave remain available.
+    }
+  }, [focusMode, authorized, userId, activeChapterId]);
   const isStoryOwner = Boolean(activeStory && activeStory.owner_id === userId);
   // Saved chapters are readable by story members before publication; publication is a separate status.
   // The reader always shows the latest saved snapshot, even while another author holds the writing lock.

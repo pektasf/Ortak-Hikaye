@@ -1509,7 +1509,12 @@ export default function App() {
   }
 
   async function exitWritingStudio() {
-    if (editorDirty && !window.confirm('Kaydedilmemiş değişikliklerin var. Yazma alanından çıkmak istiyor musun?')) return;
+    const hasUnsavedContent = Boolean(
+      String(editorContent || '').trim() !== String(activeChapter?.content || '').trim() ||
+      String(editorTitle || '').trim() !== String(activeChapter?.title || '').trim() ||
+      editorStatus !== (activeChapter?.status || 'draft')
+    );
+    if (editorDirty && hasUnsavedContent && !window.confirm('Kaydedilmemiş değişikliklerin var. Yazma alanından çıkmak istiyor musun?')) return;
     // Release the chapter immediately before leaving so the next writer does not
     // have to wait for the lease timeout.
     if (writingLock?.acquired && activeChapterId) {

@@ -745,6 +745,13 @@ export default function App() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'word_chain_state', filter: 'story_id=eq.' + activeStory.id }, async () => {
         const { data } = await supabase.rpc('get_word_chain_status', { p_story_id: activeStory.id });
         if (alive && data) setWordChainStatus(data);
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'story_members', filter: 'story_id=eq.' + activeStory.id }, async () => {
+        const { data } = await supabase.rpc('get_story_member_names', { p_story_id: activeStory.id });
+        if (!alive || !data) return;
+        const members = data.map(row => ({ user_id: row.user_id, role: row.role, display_name: row.display_name || 'Yazar' }));
+        setWordChainMembers(members);
+        setWordChainOrder(current => [...current, ...members.map(member => member.user_id).filter(id => !current.includes(id))]);
       }).subscribe();
     return () => { alive = false; supabase.removeChannel(channel); };
   }, [activeStory?.id, activeStory?.writing_mode, stories.length]);

@@ -120,3 +120,5 @@ revoke all on function public.update_author_profile(text,text,text,text,jsonb) f
 grant execute on function public.get_author_feed(uuid,integer) to authenticated;
 grant execute on function public.get_author_profile(uuid) to authenticated;
 grant execute on function public.update_author_profile(text,text,text,text,jsonb) to authenticated;
+
+notify pgrst, 'reload schema';

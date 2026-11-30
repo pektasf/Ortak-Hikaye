@@ -1806,6 +1806,22 @@ export default function App() {
                     </select>
                     <small>{storyWritingModeDraft==='collaborative'?'Yazarlar aynı hikâyenin bölümlerini birlikte geliştirir.':storyWritingModeDraft==='parallel'?'Her yazar kendi metnini hazırlar; tamamlanana kadar diğer katılımcılara açılmaz.':'Katılımcılar sırayla belirlenen kelime sayısı kadar yazar.'}</small>
                   </label><label>Hikâye açıklaması<textarea rows={2} maxLength={600} value={storyDescriptionDraft} onChange={e=>setStoryDescriptionDraft(e.target.value)} placeholder="Okura ve yazarlara kısa açıklama"/></label></div>
+                {storyWritingModeDraft === 'word_chain' && <div className="word-chain-config story-chain-settings">
+                  <h3>Canlı kelime zinciri</h3>
+                  <div className="word-chain-fields">
+                    <label>Tur başına kelime sınırı <input type="number" min="1" max="500" value={storyWordsPerTurnDraft} onChange={e=>setStoryWordsPerTurnDraft(e.target.value)}/></label>
+                    <label>Tur süresi (saniye) <input type="number" min="30" max="3600" step="30" value={storyTurnDurationDraft} onChange={e=>setStoryTurnDurationDraft(e.target.value)}/></label>
+                    <label>Zorunlu ifade <input type="text" maxLength="120" value={storyRequiredPhraseDraft} onChange={e=>setStoryRequiredPhraseDraft(e.target.value)} placeholder="İsteğe bağlı"/></label>
+                  </div>
+                  <div className="word-chain-order"><strong>Yazar sırası</strong><p>Sıralamayı yukarı/aşağı taşı. Yeni katılımcılar daveti kabul ettikçe listeye eklenir.</p>
+                    {wordChainMembers.map(member => <div className="word-chain-order-row" key={member.user_id}>
+                      <span>{wordChainOrder.indexOf(member.user_id)+1}. {member.display_name}{member.user_id===userId?' (sen)':''}</span>
+                      <div><button type="button" className="text-button" disabled={!isStoryOwner || wordChainOrder.indexOf(member.user_id)<=0} onClick={()=>setWordChainOrder(current=>{const next=[...current];const i=next.indexOf(member.user_id);if(i>0)[next[i-1],next[i]]=[next[i],next[i-1]];return next;})}>Yukarı</button>
+                      <button type="button" className="text-button" disabled={!isStoryOwner || wordChainOrder.indexOf(member.user_id)<0 || wordChainOrder.indexOf(member.user_id)>=wordChainOrder.length-1} onClick={()=>setWordChainOrder(current=>{const next=[...current];const i=next.indexOf(member.user_id);if(i>=0&&i<next.length-1)[next[i+1],next[i]]=[next[i],next[i+1]];return next;})}>Aşağı</button></div>
+                    </div>)}
+                  </div>
+                  {wordChainStatus && <p className="word-chain-current">Sıradaki yazar: <strong>{wordChainStatus.current_display_name}</strong> · Tur {wordChainStatus.turn_number}</p>}
+                </div>}
                 <div className="story-settings-footer"><label>Hikâye kelime sınırı <input type="number" min="0" max="1000000" step="100" value={storyTargetWordsDraft} onChange={e=>setStoryTargetWordsDraft(e.target.value)}/><small>0 = sınırsız · Mevcut: {storyWordCount.toLocaleString('tr-TR')} kelime</small></label><button className="button light" disabled={storySettingsBusy}>{storySettingsBusy ? 'Kaydediliyor…' : 'Hikâye ayarlarını kaydet'}</button></div>
               </form>}
               <div className="chapter-layout">

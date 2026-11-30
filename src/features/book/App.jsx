@@ -17,6 +17,7 @@ import '../../styles/editorial-theme.css';
 import '../../styles/atelier-reference.css';
 import { findReaderAuthorBlock, findReaderParagraphOffset, getReaderParagraphCredits } from './reader-attribution.js';
 import { normalizeWriterPaste } from './writer-input.js';
+import { resolveActiveStoryId } from './workspace-restore.js';
 import { readWriterCanvasBlocks, validateWriterBlockOwnership, mergeProtectedBlocksForDraft } from './writer-blocks.js';
 
 function renderHighlightedText(content, blockId, highlights) {
@@ -171,7 +172,7 @@ export default function App() {
   const [storySettingsBusy, setStorySettingsBusy] = useState(false);
   const [storyTitleBusy, setStoryTitleBusy] = useState(false);
   const [readerAuthors, setReaderAuthors] = useState([]);
-  const [readerCoverOpen, setReaderCoverOpen] = useState(false);
+  const [readerCoverOpen, setReaderCoverOpen] = useState(() => { try { return window.localStorage.getItem('ortak_roman_reader_cover_open') === 'true'; } catch { return false; } });
   const [readerFocusMode, setReaderFocusMode] = useState(false);
   const [chapters, setChapters] = useState([]);
   const [activeChapterId, setActiveChapterId] = useState('');
@@ -520,9 +521,11 @@ export default function App() {
     else {
       const nextStories = storyResult.data || [];
       setStories(nextStories);
-      // Keep the user's explicit selection across Realtime refreshes.
-      // An empty initial selection remains empty, so existing stories are never auto-opened.
-      setActiveStoryId(current => current && nextStories.some(item => item.id === current) ? current : '');
+      // Keep the explicit story selection across reloads and Realtime refreshes.
+      // Restore only a previously selected story; never auto-open an arbitrary membership.
+      let savedStoryId = '';
+      try { savedStoryId = window.localStorage.getItem('ortak_roman_active_story') || ''; } catch {}
+      setActiveStoryId(current => resolveActiveStoryId(current, nextStories, savedStoryId));
     }
   }
 
@@ -717,6 +720,10 @@ export default function App() {
   }, [activeChapterId, activeChapter?.updated_at, editorDirty, focusMode]);
 
   useEffect(()=>{if(!activeChapter||!userId||!editorDirty)return;if(draftSaveTimerRef.current)window.clearTimeout(draftSaveTimerRef.current);setDraftSaveState('pending');draftSaveTimerRef.current=window.setTimeout(async()=>{const localKey='ortak_roman_draft:'+userId+':'+activeChapter.id;const canvas=document.querySelector('.writer-rich-canvas');const currentBlocks=canvas?readWriterCanvasBlocks(canvas,userId,editorBlocks):editorBlocks;const safeDraftBlocks=mergeProtectedBlocksForDraft(currentBlocks,editorBlocks,userId);const blocks=safeDraftBlocks.map(block=>({id:block.id||null,content:block.content,author_id:block.author_id||userId}));const updatedAt=new Date().toISOString();const draft={title:editorTitle,status:editorStatus,blocks,updated_at:updatedAt};try{window.localStorage.setItem(localKey,JSON.stringify(draft));}catch{setDraftSaveState('device-error');}const {error}=await supabase.from('chapter_drafts').upsert({chapter_id:activeChapter.id,user_id:userId,title:editorTitle.trim()||activeChapter.title,status:editorStatus,blocks,updated_at:updatedAt},{onConflict:'chapter_id,user_id'});setDraftSaveState(error?'device-only':'saved');if(error)setNotice('Taslak cihazda korundu; sunucuya eşitlenemedi: '+error.message);},1000);return()=>{if(draftSaveTimerRef.current)window.clearTimeout(draftSaveTimerRef.current);};},[activeChapter?.id,userId,editorDirty,editorTitle,editorStatus,editorBlocks,editorContent]);
+
+  useEffect(() => {
+    try { window.localStorage.setItem('ortak_roman_reader_cover_open', String(readerCoverOpen)); } catch {}
+  }, [readerCoverOpen]);
 
   useEffect(() => {
     try {

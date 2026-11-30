@@ -714,9 +714,6 @@ export default function App() {
       setStoryWordsPerTurnDraft(activeStory.words_per_turn ?? 50);
       setStoryTurnDurationDraft(activeStory.turn_duration_seconds ?? 300);
       setStoryRequiredPhraseDraft(activeStory.required_phrase || '');
-      setStoryWordsPerTurnDraft(activeStory.words_per_turn ?? 50);
-      setStoryTurnDurationDraft(activeStory.turn_duration_seconds ?? 300);
-      setStoryRequiredPhraseDraft(activeStory.required_phrase || '');
     }
   }, [activeStory?.id, activeStory?.title, activeStory?.theme, activeStory?.description, activeStory?.target_words, activeStory?.writing_mode, activeStory?.words_per_turn, activeStory?.turn_duration_seconds, activeStory?.required_phrase]);
 
@@ -1140,7 +1137,8 @@ export default function App() {
       setBusy(false);
       return;
     }
-    const { error } = await supabase.rpc('save_chapter_blocks', {
+    const saveFunction = activeStory?.writing_mode === 'word_chain' ? 'save_word_chain_turn' : 'save_chapter_blocks';
+    const { error } = await supabase.rpc(saveFunction, {
       p_chapter_id: activeChapter.id, p_title: editorTitle.trim(), p_status: editorStatus,
       p_blocks: blocksToSave
     });
@@ -1148,6 +1146,10 @@ export default function App() {
     if (error) setNotice('Bölüm kaydedilemedi: ' + error.message);
     else {
       setChapters(items => items.map(item => item.id === data.id ? data : item));
+      if (activeStory?.writing_mode === 'word_chain') {
+        const { data: chainStatus } = await supabase.rpc('get_word_chain_status', { p_story_id: activeStory.id });
+        if (chainStatus) setWordChainStatus(chainStatus);
+      }
       window.localStorage.removeItem('ortak_roman_draft:'+userId+':'+activeChapter.id);
       await supabase.from('chapter_drafts').delete().eq('chapter_id',activeChapter.id).eq('user_id',userId);
       await loadChapterBlocks(activeChapter.id);
@@ -1236,6 +1238,15 @@ export default function App() {
       setNotice('Hikâye kelime sınırı 0 veya 1.000.000 arasında tam sayı olmalı.');
       return;
     }
+    if (storyWritingModeDraft === 'word_chain') {
+      const perTurn = Number(storyWordsPerTurnDraft), duration = Number(storyTurnDurationDraft);
+      if (!Number.isInteger(perTurn) || perTurn < 1 || perTurn > 500) { setNotice('Tur başına kelime sınırı 1–500 arasında olmalı.'); return; }
+      if (!Number.isInteger(duration) || duration < 30 || duration > 3600) { setNotice('Tur süresi 30–3600 saniye arasında olmalı.'); return; }
+      if (storyRequiredPhraseDraft.trim().length > 120) { setNotice('Zorunlu ifade en fazla 120 karakter olabilir.'); return; }
+      if (wordChainOrder.length !== wordChainMembers.length || !wordChainOrder.length) {
+        setNotice('Yazar sırası, eserin tüm katılımcılarını içermeli.'); return;
+      }
+    }
     setStorySettingsBusy(true);
     const { data, error } = await supabase.from('stories').update({
       theme: storyThemeDraft.trim(), description: storyDescriptionDraft.trim(),
@@ -1250,7 +1261,11 @@ export default function App() {
     if (error) setNotice('Hikâye ayarları kaydedilemedi: ' + error.message);
     else {
       setStories(items => items.map(item => item.id === data.id ? data : item));
-      setNotice('Hikâye modu, konusu, açıklaması ve kelime zinciri ayarları kaydedildi.');
+      if (data.writing_mode === 'word_chain') {
+        const { error: orderError } = await supabase.rpc('set_word_chain_order', { p_story_id: data.id, p_user_ids: wordChainOrder });
+        if (orderError) setNotice('Ayarlar kaydedildi ancak yazar sırası kaydedilemedi: ' + orderError.message);
+        else setNotice('Kelime zinciri ayarları ve yazar sırası kaydedildi.');
+      } else setNotice('Hikâye ayarları kaydedildi.');
     }
     setStorySettingsBusy(false);
   }

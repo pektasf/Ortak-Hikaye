@@ -1,23 +1,4 @@
-/* Reference implementation: literary atelier visual language.
-   This layer changes presentation only; data, auth, RLS and writing logic remain in React/Supabase. */
-:root{
-  --editorial-bg:#FAFAEF;--editorial-card:#F3F0E4;--editorial-paper:#FCFBF4;
-  --editorial-ink:#1C1B18;--editorial-muted:#6E6A5F;--editorial-line:#E5E1D3;
-  --editorial-terracotta:#C0613A;--editorial-terracotta-deep:#A8512D;
-  --editorial-amber:#EBA834;--editorial-sage:#2E6F73;--editorial-wine:#38251F;
-  --focus-ring:0 0 0 3px rgba(192,97,58,.22);
-  --shadow-card:0 12px 34px rgba(28,27,24,.07);
-  --shadow-floating:0 24px 70px rgba(28,27,24,.18);
-  --font-reading:'Crimson Pro',Georgia,serif;--font-display:'Cormorant Garamond',Georgia,serif;
-  --font-ui:'Inter',Arial,sans-serif;--font-mono:'JetBrains Mono',monospace;
-}
-html.dark{
-  --editorial-bg:#12121A;--editorial-card:#181823;--editorial-paper:#1B1B26;
-  --editorial-ink:#EAE6DF;--editorial-muted:#9490A3;--editorial-line:#2A2938;
-  --editorial-terracotta:#D97348;--editorial-terracotta-deep:#E18A61;
-  --editorial-sage:#66B2B5;--editorial-wine:#29202A;
-  --shadow-card:0 12px 34px rgba(0,0,0,.2);--shadow-floating:0 24px 70px rgba(0,0,0,.4);
-}
+/* Palette and typography tokens are centralized in tokens.css. */
 html{background:var(--editorial-bg);scroll-behavior:smooth}
 body{
   background-color:var(--editorial-bg);color:var(--editorial-ink);

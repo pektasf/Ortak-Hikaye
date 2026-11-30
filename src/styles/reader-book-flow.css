@@ -178,3 +178,6 @@
   .reader-spread.turning-forward .page-flip-overlay,
   .reader-spread.turning-backward .page-flip-overlay{animation:none}
 }
+
+/* Keep the reader anchored in the viewport while the cover is replaced by book content. */
+.reader-page,.reader-book{overflow-anchor:none}

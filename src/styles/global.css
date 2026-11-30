@@ -1291,3 +1291,35 @@ button,input,select,textarea{max-width:100%}
 @media(prefers-reduced-motion:reduce){
   .chapter-nav-item,.writer-paragraph-tools button,.editor-footer .button{transition:none!important}
 }
+
+
+/* Restore predictable document scrolling outside the full-screen writing studio. */
+html:not(.writing-studio-active) {
+  min-height: 100%;
+  overflow-y: auto !important;
+  overscroll-behavior-y: auto;
+}
+
+html:not(.writing-studio-active) body {
+  min-height: 100%;
+  height: auto;
+  overflow-x: clip;
+  overflow-y: auto !important;
+  overscroll-behavior-y: auto;
+}
+
+.app-shell {
+  min-height: 100vh;
+  min-height: 100svh;
+  overflow-x: clip;
+  overflow-y: visible;
+}
+
+#main-content {
+  display: flow-root;
+  min-height: 1px;
+}
+
+.site-footer {
+  clear: both;
+}

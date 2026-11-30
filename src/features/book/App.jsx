@@ -11,6 +11,7 @@ import '../../styles/stability-fixes.css';
 import '../../styles/workspace-layout.css';
 import '../../styles/tokens.css';
 import '../../styles/home-landing.css';
+import '../../styles/reader-experience.css';
 import { findReaderAuthorBlock, findReaderParagraphOffset, getReaderParagraphCredits } from './reader-attribution.js';
 import { normalizeWriterPaste } from './writer-input.js';
 import { readWriterCanvasBlocks, validateWriterBlockOwnership, mergeProtectedBlocksForDraft } from './writer-blocks.js';
@@ -101,6 +102,8 @@ function measureBookPages(value, element, authorBlocks = []) {
  if(!paragraphs.length||!element||!element.clientWidth||!element.clientHeight)return [];
  const probe=element.cloneNode(false),rect=element.getBoundingClientRect();
  Object.assign(probe.style,{position:'fixed',left:'-10000px',top:'0',visibility:'hidden',display:'block',width:rect.width+'px',height:element.clientHeight+'px',overflow:'hidden',contain:'layout style paint',pointerEvents:'none'});
+ const inheritedReaderFontSize=window.getComputedStyle(element).getPropertyValue('--reader-font-size').trim()||window.getComputedStyle(element).fontSize;
+ if(inheritedReaderFontSize)probe.style.setProperty('--reader-font-size',inheritedReaderFontSize);
  document.body.appendChild(probe);
  const makeParagraph=(text,block)=>{
   const group=document.createElement('div');group.className='reader-paragraph-group';
@@ -214,6 +217,8 @@ export default function App() {
   const [writingSize, setWritingSize] = useState('20');
   const [writingLineHeight, setWritingLineHeight] = useState('1.9');
   const [readerLayout, setReaderLayout] = useState('spread');
+  const [readerFontSize, setReaderFontSize] = useState(21);
+  const [readerTone, setReaderTone] = useState('paper');
   const [readerPageIndex, setReaderPageIndex] = useState(0);
   const [readerPages, setReaderPages] = useState([]);
   const readerPageMeasureRef = useRef(null);
@@ -244,7 +249,7 @@ export default function App() {
   const readerParagraphs = readerParagraphBlocks.length ? readerParagraphBlocks : String(readerChapter?.content || '').split(/\r?\n+/).map(content => ({ id: null, content: content.trim() })).filter(item => item.content);
   const effectiveReaderLayout = isCompactReader && readerLayout === 'spread' ? 'single' : readerLayout;
   const readerPageStep = effectiveReaderLayout === 'spread' ? 2 : 1;
-  useEffect(()=>{if(view!=='reader'||effectiveReaderLayout==='scroll')return;setReaderPages([]);let frame=0;const measure=()=>{window.cancelAnimationFrame(frame);frame=window.requestAnimationFrame(()=>setReaderPages(measureBookPages(readerChapter?.content||'',readerPageMeasureRef.current,readerParagraphBlocks)));};measure();const el=readerPageMeasureRef.current;const observer=typeof ResizeObserver!=='undefined'&&el?new ResizeObserver(measure):null;if(observer&&el)observer.observe(el);window.addEventListener('resize',measure,{passive:true});document.fonts?.ready?.then(measure);return()=>{window.cancelAnimationFrame(frame);observer?.disconnect();window.removeEventListener('resize',measure);};},[view,readerChapter?.id,readerChapter?.content,effectiveReaderLayout,readerParagraphBlocks]);
+  useEffect(()=>{if(view!=='reader'||effectiveReaderLayout==='scroll')return;setReaderPages([]);let frame=0;const measure=()=>{window.cancelAnimationFrame(frame);frame=window.requestAnimationFrame(()=>setReaderPages(measureBookPages(readerChapter?.content||'',readerPageMeasureRef.current,readerParagraphBlocks)));};measure();const el=readerPageMeasureRef.current;const observer=typeof ResizeObserver!=='undefined'&&el?new ResizeObserver(measure):null;if(observer&&el)observer.observe(el);window.addEventListener('resize',measure,{passive:true});document.fonts?.ready?.then(measure);return()=>{window.cancelAnimationFrame(frame);observer?.disconnect();window.removeEventListener('resize',measure);};},[view,readerChapter?.id,readerChapter?.content,effectiveReaderLayout,readerParagraphBlocks,readerFontSize]);
   const readerMaxPageIndex = effectiveReaderLayout === 'spread'
     ? Math.max(0, Math.ceil(readerPages.length / 2) * 2 - 2)
     : Math.max(0, readerPages.length - 1);
@@ -1300,16 +1305,24 @@ export default function App() {
         </section> : view === 'reader' ? <section className="reader-page">
           <div className="reader-topline"><button className="text-button" onClick={() => setView('workspace')}>← Çalışma alanı</button><span className="eyebrow">ORTAK ROMAN · KİTAP OKUYUCU</span><button className="text-button" onClick={() => setView('home')}>Kitaplığıma dön</button></div>
           <div className="reader-toolbar">
-            <label>BÖLÜM <select value={readerChapter?.id || ''} onChange={e=>{const index=readerChapters.findIndex(item=>item.id===e.target.value);setReadingIndex(Math.max(0,index));setReaderPageIndex(0);}}>{readerChapters.map((chapter,index)=><option key={chapter.id} value={chapter.id}>{String(index+1).padStart(2,'0')} · {chapter.title}{chapter.status==='published'?'':' · Çalışma nüshası'}</option>)}</select></label>
-            <label>OKUMA DÜZENİ <select value={readerLayout} onChange={e=>{setReaderLayout(e.target.value);setReaderPageIndex(0);setReaderTurn(null);}}><option value="spread">Açık kitap · iki sayfa</option><option value="single">Tek sayfa</option><option value="scroll">Kesintisiz kaydırma</option></select></label>
+            <label className="reader-select-field"><span>BÖLÜM</span><select value={readerChapter?.id || ''} onChange={e=>{const index=readerChapters.findIndex(item=>item.id===e.target.value);setReadingIndex(Math.max(0,index));setReaderPageIndex(0);}}>{readerChapters.map((chapter,index)=><option key={chapter.id} value={chapter.id}>{String(index+1).padStart(2,'0')} · {chapter.title}{chapter.status==='published'?'':' · Çalışma nüshası'}</option>)}</select></label>
+            <label className="reader-select-field"><span>GÖRÜNÜM</span><select value={readerLayout} onChange={e=>{setReaderLayout(e.target.value);setReaderPageIndex(0);setReaderTurn(null);}}><option value="spread">Açık kitap · iki sayfa</option><option value="single">Tek sayfa</option><option value="scroll">Kesintisiz kaydırma</option></select></label>
+            <div className="reader-type-tools" role="group" aria-label="Yazı boyutu">
+              <span>YAZI BOYUTU</span>
+              <button type="button" aria-label="Yazıyı küçült" title="Yazıyı küçült" disabled={readerFontSize<=17} onClick={()=>setReaderFontSize(size=>Math.max(17,size-1))}>A−</button>
+              <output aria-live="polite">{readerFontSize}</output>
+              <button type="button" aria-label="Yazıyı büyüt" title="Yazıyı büyüt" disabled={readerFontSize>=27} onClick={()=>setReaderFontSize(size=>Math.min(27,size+1))}>A+</button>
+            </div>
+            <label className="reader-select-field reader-tone-field"><span>SAYFA TONU</span><select value={readerTone} onChange={e=>setReaderTone(e.target.value)}><option value="paper">Kitap kâğıdı</option><option value="warm">Sıcak krem</option><option value="night">Gece</option></select></label>
             <div className="sentence-highlight-actions reader-highlight-actions">
               <button type="button" className="sentence-highlight-button" disabled={!readerSelectedSentence} onMouseDown={e=>e.preventDefault()} onClick={addReaderSentenceHighlight}>↗ Cümlenin altını çiz</button>
-              <span>{readerSelectedSentence ? 'Seçilen cümle hazır' : 'Önce bir cümle seç'}</span>
+              <span>{readerSelectedSentence ? 'Seçilen cümle hazır' : 'Bir cümle seçerek notla'}</span>
             </div>
-            {isCompactReader && readerLayout === 'spread' && <small className="reader-responsive-note">Mobil ekranda rahat okuma için tek sayfa gösteriliyor.</small>}
+            {isCompactReader && readerLayout === 'spread' && <small className="reader-responsive-note">Mobil ekranda tek sayfa görünümü kullanılıyor.</small>}
           </div>
-          <div className={'reader-book reader-layout-' + effectiveReaderLayout}
-                        onMouseUp={captureSentenceSelection} onTouchEnd={captureSentenceSelection}>
+          <div className={'reader-book reader-layout-' + effectiveReaderLayout + ' reader-tone-' + readerTone}
+               style={{'--reader-font-size': readerFontSize + 'px'}}
+               onMouseUp={captureSentenceSelection} onTouchEnd={captureSentenceSelection}>
             <div className="reader-running-head"><span>{book?.title || 'Ortak Roman'}</span><span>{activeStory?.title || ''}</span></div>
             <section className="reader-frontmatter">
               <span className="reader-front-kicker">ORTAK ROMAN · BİRLİKTE YAZILAN BİR KİTAP</span>
@@ -1348,6 +1361,10 @@ export default function App() {
               <button className="button light" disabled={readingIndex===0 && readerPageIndex===0} onClick={()=>{if(effectiveReaderLayout!=='scroll' && readerPageIndex>0)turnBookPage(-1);else if(readingIndex>0){setReadingIndex(i=>i-1);setReaderPageIndex(0);}}}>← Önceki</button>
               <span aria-live="polite" aria-atomic="true">{effectiveReaderLayout==='scroll' ? 'Bölüm '+(readingIndex+1)+' / '+readerChapters.length : 'Sayfa '+(Math.min(readerPageIndex+1,readerPages.length)||0)+'–'+(Math.min(readerPageIndex+readerPageStep,readerPages.length)||0)+' / '+readerPages.length}</span>
               <button className="button" disabled={readingIndex>=readerChapters.length-1 && (effectiveReaderLayout==='scroll' || readerPageIndex>=readerMaxPageIndex)} onClick={()=>{if(effectiveReaderLayout!=='scroll' && readerPageIndex<readerMaxPageIndex)turnBookPage(1);else if(readingIndex<readerChapters.length-1){setReadingIndex(i=>i+1);setReaderPageIndex(0);}}}>Sonraki →</button>
+            </div>
+            <div className="reader-progress" aria-label="Kitapta okuma ilerlemesi">
+              <div className="reader-progress-label"><span>OKUMA İLERLEMESİ</span><strong>{readerChapters.length ? Math.round(((readingIndex + (effectiveReaderLayout==='scroll' ? 0.5 : Math.min(readerPageIndex+readerPageStep,readerPages.length)/Math.max(1,readerPages.length))) / readerChapters.length) * 100) : 0}%</strong></div>
+              <div className="reader-progress-track"><span style={{width:(readerChapters.length ? Math.min(100,Math.round(((readingIndex + (effectiveReaderLayout==='scroll' ? 0.5 : Math.min(readerPageIndex+readerPageStep,readerPages.length)/Math.max(1,readerPages.length))) / readerChapters.length) * 100)) : 0)+'%'}}/></div>
             </div>
           </div>
         </section> : view === 'home' ? <section className="home-page">

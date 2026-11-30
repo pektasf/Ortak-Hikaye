@@ -627,13 +627,24 @@ export default function App() {
 
   useEffect(() => {
     if (view !== 'reader' || !activeStoryId) return;
-    const chapter = chapters.find(item => item.story_id === activeStoryId);
-    if (!chapter) { setReaderAuthors([]); return; }
+    const storyChapters = chapters.filter(item => item.story_id === activeStoryId);
+    if (!storyChapters.length) { setReaderAuthors([]); return; }
     let alive = true;
-    supabase.rpc('get_story_author_names', { p_chapter_id: chapter.id }).then(({data,error}) => {
+    Promise.all(storyChapters.map(chapter =>
+      supabase.rpc('get_story_author_names', { p_chapter_id: chapter.id })
+    )).then(results => {
       if (!alive) return;
-      if (error) { setReaderAuthors([]); setNotice('Yazar bilgileri yüklenemedi: ' + error.message); }
-      else setReaderAuthors((data || []).map(item => item.display_name).filter(Boolean));
+      const failed = results.find(result => result.error);
+      if (failed) {
+        setReaderAuthors([]);
+        setNotice('Yazar bilgileri yüklenemedi: ' + failed.error.message);
+        return;
+      }
+      const uniqueAuthors = new Map();
+      results.forEach(({ data }) => (data || []).forEach(item => {
+        if (item.user_id && item.display_name) uniqueAuthors.set(item.user_id, item.display_name);
+      }));
+      setReaderAuthors([...uniqueAuthors.values()]);
     });
     return () => { alive = false; };
   }, [view, activeStoryId, chapters.map(item => item.id).join('|')]);
@@ -1271,7 +1282,7 @@ export default function App() {
             <div className="reader-running-head"><span>{book?.title || 'Ortak Roman'}</span><span>{activeStory?.title || ''}</span></div>
             <section className="reader-frontmatter">
               <span className="reader-front-kicker">ORTAK ROMAN · BİRLİKTE YAZILAN BİR KİTAP</span>
-              <div className="reader-front-cover"><span className="reader-front-symbol">✦</span><h1>{book?.title || 'Ortak Roman'}</h1>{book?.subtitle && <p className="reader-front-subtitle">{book.subtitle}</p>}<div className="reader-front-rule"/><h2>{activeStory?.title || 'Hikâye'}</h2>{book?.note && <p className="reader-front-description">{book.note}</p>}<div className="reader-front-authors"><small>YAZARLAR</small><strong>{readerAuthors.length ? readerAuthors.join(' · ') : 'Ortak yazarlar'}</strong></div><small className="reader-front-date">{chapters.some(item=>item.status==='published'&&String(item.content||'').trim()) ? 'YAYIN TARİHİ · ' + new Date(chapters.filter(item=>item.status==='published'&&String(item.content||'').trim()).sort((a,b)=>new Date(a.updated_at)-new Date(b.updated_at))[0].updated_at).toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'}) : 'OLUŞTURULMA TARİHİ · ' + (activeStory?.created_at ? new Date(activeStory.created_at).toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'}) : 'Tarih belirtilmedi')}</small></div>
+              <div className="reader-front-cover"><span className="reader-front-symbol">✦</span><h1>{book?.title || 'Ortak Roman'}</h1>{book?.subtitle && <p className="reader-front-subtitle">{book.subtitle}</p>}<div className="reader-front-rule"/><h2>{activeStory?.title || 'Hikâye'}</h2>{book?.note && <p className="reader-front-description">{book.note}</p>}<div className="reader-front-authors"><small>YAZARLAR</small><strong>{readerAuthors.length ? readerAuthors.join(' · ') : 'Ortak yazarlar'}</strong></div><small className="reader-front-date">{'OLUŞTURULMA TARİHİ · ' + (activeStory?.created_at ? new Date(activeStory.created_at).toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'}) : 'Tarih belirtilmedi')}</small></div>
             </section>
             {readerChapters.length > 1 && <nav className="reader-toc" aria-label="Kitap içindekiler">
               <span className="eyebrow">KİTAP İÇERİĞİ</span>

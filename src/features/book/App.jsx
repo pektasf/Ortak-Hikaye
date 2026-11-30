@@ -226,7 +226,7 @@ export default function App() {
   const [navOpen, setNavOpen] = useState(false);
   const [theme, setTheme] = useState(() => { try { return window.localStorage.getItem('ortak_roman_theme') === 'dark' ? 'dark' : 'light'; } catch { return 'light'; } });
   useEffect(() => { setNavOpen(false); }, [view]);
-  useEffect(() => { if (view === 'feed' && userId) loadAuthorPosts(null); }, [view, userId]);
+  useEffect(() => { if (view === 'feed' && session?.user?.id) loadAuthorPosts(null); }, [view, session?.user?.id]);
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     document.documentElement.classList.toggle('dark', theme === 'dark');

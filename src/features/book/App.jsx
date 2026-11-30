@@ -202,6 +202,7 @@ export default function App() {
   const [profileBusy, setProfileBusy] = useState(false);
   const [discoverAuthors, setDiscoverAuthors] = useState([]);
   const [authorQuery, setAuthorQuery] = useState('');
+  const [discoverFilter, setDiscoverFilter] = useState('all');
   const [publicProfileId, setPublicProfileId] = useState(null);
   const [readingIndex, setReadingIndex] = useState(0);
   const [writingLock, setWritingLock] = useState(null);
@@ -216,6 +217,8 @@ export default function App() {
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     document.documentElement.classList.toggle('dark', theme === 'dark');
+    const metaTheme = document.getElementById('theme-color-meta');
+    if (metaTheme) metaTheme.setAttribute('content', theme === 'dark' ? '#12121A' : '#FAFAEF');
     try { window.localStorage.setItem('ortak_roman_theme', theme); } catch { /* Theme still works for this session. */ }
   }, [theme]);
   const [writingFont, setWritingFont] = useState('serif');
@@ -577,8 +580,12 @@ export default function App() {
   }, [authorized, activeChapterId, userId, focusMode]);
 
   useEffect(() => {
+    if (!authorized || !userId) return;
     if (view === 'discover') loadDiscover('');
-  }, [view]);
+    if (view === 'profile' && !profile && !profileBusy) {
+      openProfile(publicProfileId || userId);
+    }
+  }, [view, authorized, userId]);
 
   useEffect(() => {
     if (!focusMode) return;
@@ -1006,7 +1013,7 @@ export default function App() {
     const ownership = validateWriterBlockOwnership(next, editorBlocks, userId);
     if (!ownership.valid) { setNotice(ownership.message); return; }
     setEditorBlocks(next);
-    setEditorContent(next.map(block => block.content).filter(Boolean).join('\\n\\n'));
+    setEditorContent(next.map(block => block.content).filter(Boolean).join('\n\n'));
     setEditorDirty(true);
     if (action === 'add') setNotice('Yeni paragraf eklendi. Metnini yazmaya başlayabilirsin.');
     if (action === 'delete') setNotice('Paragraf taslaktan kaldırıldı; kalıcı değişiklik kaydettiğinde uygulanacak.');
@@ -1232,6 +1239,7 @@ export default function App() {
   }
 
   return <div className="app-shell">
+    <a className="skip-link" href="#main-content">Ana içeriğe geç</a>
     <header className="topbar">
       <a className="brand" href={window.location.pathname} aria-label="Ortak Roman ana sayfa"><span className="brand-mark" aria-hidden="true">✦</span> ORTAK <b>ROMAN</b></a>
       {session ? <>
@@ -1252,7 +1260,8 @@ export default function App() {
           </div>
         </nav>
       </> : <div className="header-guest-tools"><span className="eyebrow">DAVETLİ YAZARLAR</span><button type="button" className="nav-theme-toggle" onClick={() => setTheme(value => value === 'dark' ? 'light' : 'dark')} aria-label={theme === 'dark' ? 'Gündüz kâğıdına geç' : 'Gece mürekkebine geç'} title={theme === 'dark' ? 'Gündüz Kâğıdı' : 'Gece Mürekkebi'}><span aria-hidden="true">{theme === 'dark' ? '☼' : '☾'}</span><small>{theme === 'dark' ? 'Gündüz' : 'Gece'}</small></button></div>}
-    </header>    <main className={session ? 'content workspace-content' : 'content login-content'}>
+    </header>
+    <main id="main-content" className={session ? 'content workspace-content' : 'content login-content'}>
       {!session ? <div className="login-layout">
         <section className="login-hero">
           <div className="login-hero-copy">
@@ -1307,11 +1316,46 @@ export default function App() {
             <label>Hakkımda<textarea rows={4} maxLength={500} value={profileForm.bio} onChange={e => setProfileForm(v => ({...v,bio:e.target.value}))} placeholder="Kendinden ve yazmayı sevdiğin hikâyelerden bahset…"/></label>
             <div className="profile-edit-footer"><span>{profileForm.bio.length}/500</span><button className="button" disabled={profileBusy || !profileForm.display_name.trim()}>{profileBusy ? 'Kaydediliyor…' : 'Profili kaydet'}</button></div>
           </form>}
-        </section> : view === 'discover' ? <section className="discover-page">
-          <div className="discover-heading"><span className="eyebrow">ORTAK ROMAN TOPLULUĞU</span><h1>Yazarları keşfet.</h1><p>Yeni sesler bul, yazarları takip et ve birlikte yazacağın insanlarla tanış.</p><input value={authorQuery} onChange={e => {setAuthorQuery(e.target.value);loadDiscover(e.target.value);}} placeholder="Yazar veya ilgi alanı ara…" aria-label="Yazar ara"/></div>
-          <div className="discover-grid">{discoverAuthors.map(author => <article className="author-card" key={author.id}><button className="author-card-main" onClick={() => openProfile(author.id)}><span className="profile-avatar">{(author.display_name || 'Y').slice(0,1).toLocaleUpperCase('tr-TR')}</span><strong>{author.display_name}</strong><p>{author.bio || 'Henüz kendini tanıtmadı.'}</p><small>{author.followers_count} takipçi · {author.following_count} takip</small></button><div className="author-card-actions"><button className="button light" onClick={() => openProfile(author.id)}>Profili gör</button><button className="button" onClick={() => toggleFollow(author.id,author.is_following)}>{author.is_following ? 'Takibi bırak' : 'Takip et'}</button></div></article>)}</div>
-          {!discoverAuthors.length && <div className="chapter-empty"><span>✦</span><h2>Henüz eşleşen yazar yok.</h2><p>Başka bir isimle ara veya topluluğa yeni yazarlar davet et.</p></div>}
-        </section> : view === 'reader' ? <section className={'reader-page' + (readerFocusMode ? ' reader-focus-mode' : '')}>
+        </section> : view === 'discover' ? (() => {
+          const filteredAuthors = discoverAuthors.filter(author =>
+            discoverFilter === 'following' ? Boolean(author.is_following) : true
+          );
+          return <section className="discover-page">
+            <div className="discover-heading">
+              <div className="discover-heading-top">
+                <div>
+                  <span className="eyebrow">ORTAK ROMAN TOPLULUĞU</span>
+                  <h1>Yazarları keşfet.</h1>
+                  <p>Yeni sesler bul, yazarları takip et ve birlikte yazacağın insanlarla tanış.</p>
+                </div>
+                <div className="discover-filter-pills" role="tablist" aria-label="Yazar filtresi">
+                  <button type="button" role="tab" aria-selected={discoverFilter === 'all'} className={discoverFilter === 'all' ? 'active' : ''} onClick={() => setDiscoverFilter('all')}>Tüm yazarlar ({discoverAuthors.length})</button>
+                  <button type="button" role="tab" aria-selected={discoverFilter === 'following'} className={discoverFilter === 'following' ? 'active' : ''} onClick={() => setDiscoverFilter('following')}>Takip ettiklerim ({discoverAuthors.filter(a => a.is_following).length})</button>
+                </div>
+              </div>
+              <div className="discover-search-wrap">
+                <input value={authorQuery} onChange={e => {setAuthorQuery(e.target.value);loadDiscover(e.target.value);}} placeholder="Yazar adı veya biyografide ara…" aria-label="Yazar ara"/>
+                {authorQuery && <button type="button" className="discover-clear-btn" aria-label="Aramayı temizle" onClick={() => {setAuthorQuery('');loadDiscover('');}}>×</button>}
+              </div>
+            </div>
+            <div className="discover-grid">{filteredAuthors.map(author => <article className="author-card" key={author.id}>
+              <button type="button" className="author-card-main" onClick={() => openProfile(author.id)}>
+                <div className="author-card-head">
+                  <span className="profile-avatar">{(author.display_name || 'Y').slice(0,1).toLocaleUpperCase('tr-TR')}</span>
+                  {author.is_following && <span className="author-following-badge">✓ Takipte</span>}
+                </div>
+                <strong>{author.display_name}</strong>
+                <p>{author.bio || 'Henüz kendini tanıtmadı.'}</p>
+                <small>{author.followers_count} takipçi · {author.following_count} takip</small>
+              </button>
+              <div className="author-card-actions">
+                <button type="button" className="button light" onClick={() => openProfile(author.id)}>Profili gör</button>
+                <button type="button" className={'button ' + (author.is_following ? 'light' : '')} onClick={() => toggleFollow(author.id,author.is_following)}>{author.is_following ? 'Takibi bırak' : '+ Takip et'}</button>
+              </div>
+            </article>)}</div>
+            {!filteredAuthors.length && <div className="chapter-empty"><span>✦</span><h2>{discoverFilter === 'following' ? 'Henüz takip ettiğin bir yazar yok.' : 'Henüz eşleşen yazar yok.'}</h2><p>{discoverFilter === 'following' ? 'Tüm yazarlar sekmesinden kalemini beğendiğin kişileri takip edebilirsin.' : 'Başka bir isimle ara veya topluluğa yeni yazarlar davet et.'}</p></div>}
+          </section>;
+        })() : view === 'reader' ? <section className={'reader-page' + (readerFocusMode ? ' reader-focus-mode' : '')}>
           <div className="reader-topline"><button className="text-button" onClick={() => setView('workspace')}>← Çalışma alanı</button><span className="eyebrow">ORTAK ROMAN · KİTAP OKUYUCU</span><button className="text-button" onClick={() => setView('home')}>Kitaplığıma dön</button></div>
           {readerCoverOpen && <div className="reader-toolbar">
             <label className="reader-select-field"><span>BÖLÜM</span><select value={readerChapter?.id || ''} onChange={e=>{const index=readerChapters.findIndex(item=>item.id===e.target.value);setReadingIndex(Math.max(0,index));setReaderPageIndex(0);}}>{readerChapters.map((chapter,index)=><option key={chapter.id} value={chapter.id}>{String(index+1).padStart(2,'0')} · {chapter.title}{chapter.status==='published'?'':' · Çalışma nüshası'}</option>)}</select></label>

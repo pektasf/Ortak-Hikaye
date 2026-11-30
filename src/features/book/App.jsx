@@ -12,6 +12,7 @@ import '../../styles/workspace-layout.css';
 import '../../styles/tokens.css';
 import '../../styles/home-landing.css';
 import '../../styles/reader-experience.css';
+import '../../styles/reader-book-flow.css';
 import { findReaderAuthorBlock, findReaderParagraphOffset, getReaderParagraphCredits } from './reader-attribution.js';
 import { normalizeWriterPaste } from './writer-input.js';
 import { readWriterCanvasBlocks, validateWriterBlockOwnership, mergeProtectedBlocksForDraft } from './writer-blocks.js';
@@ -1305,7 +1306,7 @@ export default function App() {
           {!discoverAuthors.length && <div className="chapter-empty"><span>✦</span><h2>Henüz eşleşen yazar yok.</h2><p>Başka bir isimle ara veya topluluğa yeni yazarlar davet et.</p></div>}
         </section> : view === 'reader' ? <section className="reader-page">
           <div className="reader-topline"><button className="text-button" onClick={() => setView('workspace')}>← Çalışma alanı</button><span className="eyebrow">ORTAK ROMAN · KİTAP OKUYUCU</span><button className="text-button" onClick={() => setView('home')}>Kitaplığıma dön</button></div>
-          <div className="reader-toolbar">
+          {readerCoverOpen && <div className="reader-toolbar">
             <label className="reader-select-field"><span>BÖLÜM</span><select value={readerChapter?.id || ''} onChange={e=>{const index=readerChapters.findIndex(item=>item.id===e.target.value);setReadingIndex(Math.max(0,index));setReaderPageIndex(0);}}>{readerChapters.map((chapter,index)=><option key={chapter.id} value={chapter.id}>{String(index+1).padStart(2,'0')} · {chapter.title}{chapter.status==='published'?'':' · Çalışma nüshası'}</option>)}</select></label>
             <label className="reader-select-field"><span>GÖRÜNÜM</span><select value={readerLayout} onChange={e=>{setReaderLayout(e.target.value);setReaderPageIndex(0);setReaderTurn(null);}}><option value="spread">Açık kitap · iki sayfa</option><option value="single">Tek sayfa</option><option value="scroll">Kesintisiz kaydırma</option></select></label>
             <div className="reader-type-tools" role="group" aria-label="Yazı boyutu">
@@ -1320,7 +1321,7 @@ export default function App() {
               <span>{readerSelectedSentence ? 'Seçilen cümle hazır' : 'Bir cümle seçerek notla'}</span>
             </div>
             {isCompactReader && readerLayout === 'spread' && <small className="reader-responsive-note">Mobil ekranda tek sayfa görünümü kullanılıyor.</small>}
-          </div>
+          </div>}
           <div className={'reader-book reader-layout-' + effectiveReaderLayout + ' reader-tone-' + readerTone}
                style={{'--reader-font-size': readerFontSize + 'px'}}
                onMouseUp={captureSentenceSelection} onTouchEnd={captureSentenceSelection}>

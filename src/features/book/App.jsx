@@ -13,6 +13,7 @@ import '../../styles/tokens.css';
 import '../../styles/home-landing.css';
 import '../../styles/reader-experience.css';
 import '../../styles/reader-book-flow.css';
+import '../../styles/editorial-theme.css';
 import { findReaderAuthorBlock, findReaderParagraphOffset, getReaderParagraphCredits } from './reader-attribution.js';
 import { normalizeWriterPaste } from './writer-input.js';
 import { readWriterCanvasBlocks, validateWriterBlockOwnership, mergeProtectedBlocksForDraft } from './writer-blocks.js';
@@ -213,6 +214,7 @@ export default function App() {
   const [theme, setTheme] = useState(() => { try { return window.localStorage.getItem('ortak_roman_theme') === 'dark' ? 'dark' : 'light'; } catch { return 'light'; } });
   useEffect(() => { setNavOpen(false); }, [view]);
   useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
     document.documentElement.classList.toggle('dark', theme === 'dark');
     try { window.localStorage.setItem('ortak_roman_theme', theme); } catch { /* Theme still works for this session. */ }
   }, [theme]);

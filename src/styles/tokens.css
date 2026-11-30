@@ -1,28 +1,37 @@
-/* Ortak Roman — canonical design tokens.
-   This file is imported after feature styles so every screen shares one theme source. */
+/* Ortak Roman — Quiet Luxury Literary design tokens.
+   Legacy aliases remain mapped to the canonical palette for compatibility. */
 :root {
   color-scheme: light;
 
-  /* Core palette */
-  --color-ink: #1c1b18;
-  --color-ink-soft: #49443b;
-  --color-paper: #faf9f1;
-  --color-paper-ui: #f3f0e4;
-  --color-paper-raised: #fffef9;
+  /* Quiet Luxury Literary — Day Paper */
+  --bg-canvas: #FAFAEF;
+  --bg-surface: #FFFFFF;
+  --bg-elevated: #F3F0E4;
+  --text-primary: #1E1C1A;
+  --text-secondary: #5C5752;
+  --accent-terracotta: #C0613A;
+  --accent-amber: #EBA834;
+  --border-hairline: #E6E1D3;
+
+  --color-ink: var(--text-primary);
+  --color-ink-soft: var(--text-secondary);
+  --color-paper: var(--bg-canvas);
+  --color-paper-ui: var(--bg-elevated);
+  --color-paper-raised: var(--bg-surface);
   --color-leather: #38252a;
-  --color-accent: #c0613a;
-  --color-accent-hover: #a8512d;
-  --color-accent-soft: #f0dfd3;
-  --color-amber: #eba834;
-  --color-sage: #2e6f73;
+  --color-accent: var(--accent-terracotta);
+  --color-accent-hover: #A8512D;
+  --color-accent-soft: #F0DFD3;
+  --color-amber: var(--accent-amber);
+  --color-sage: #2E6F73;
   --color-muted: #777267;
-  --color-line: #e5e1d3;
+  --color-line: var(--border-hairline);
   --color-success: #527765;
-  --color-danger: #a64f45;
+  --color-danger: #A64F45;
 
   /* Typography */
   --font-reading: 'Crimson Pro', Georgia, serif;
-  --font-ui: 'Inter', Arial, sans-serif;
+  --font-ui: 'Plus Jakarta Sans', Arial, sans-serif;
   --font-display: 'Cormorant Garamond', Georgia, serif;
   --font-mono: 'JetBrains Mono', monospace;
 
@@ -36,27 +45,27 @@
   --focus-ring: 0 0 0 3px rgba(192, 97, 58, .2);
 
   /* Compatibility aliases — legacy screen styles consume these names. */
-  --editorial-bg: var(--color-paper);
-  --editorial-card: var(--color-paper-ui);
-  --editorial-paper: var(--color-paper-raised);
-  --editorial-ink: var(--color-ink);
-  --editorial-muted: var(--color-muted);
-  --editorial-line: var(--color-line);
-  --editorial-terracotta: var(--color-accent);
+  --editorial-bg: var(--bg-canvas);
+  --editorial-card: var(--bg-elevated);
+  --editorial-paper: var(--bg-surface);
+  --editorial-ink: var(--text-primary);
+  --editorial-muted: var(--text-secondary);
+  --editorial-line: var(--border-hairline);
+  --editorial-terracotta: var(--accent-terracotta);
   --editorial-terracotta-deep: var(--color-accent-hover);
-  --editorial-amber: var(--color-amber);
+  --editorial-amber: var(--accent-amber);
   --editorial-sage: var(--color-sage);
   --editorial-wine: var(--color-leather);
 
-  --g-paper: var(--color-paper);
-  --g-paper-2: var(--color-paper-ui);
-  --g-card: var(--color-paper-raised);
-  --g-ink: var(--color-ink);
-  --g-muted: var(--color-muted);
-  --g-line: var(--color-line);
-  --g-orange: var(--color-accent);
+  --g-paper: var(--bg-canvas);
+  --g-paper-2: var(--bg-elevated);
+  --g-card: var(--bg-surface);
+  --g-ink: var(--text-primary);
+  --g-muted: var(--text-secondary);
+  --g-line: var(--border-hairline);
+  --g-orange: var(--accent-terracotta);
   --g-orange-dark: var(--color-accent-hover);
-  --g-gold: var(--color-amber);
+  --g-gold: var(--accent-amber);
   --g-teal: var(--color-sage);
   --g-shadow: var(--shadow-card);
   --g-display: var(--font-display);
@@ -65,31 +74,70 @@
   --g-mono: var(--font-mono);
 
   /* Older global aliases retained while legacy selectors are migrated. */
-  --ink: var(--color-ink);
+  --ink: var(--text-primary);
   --wine: var(--color-leather);
   --wine-deep: #321e25;
-  --paper: var(--color-paper);
-  --muted: var(--color-muted);
-  --copper: #c59b70;
+  --paper: var(--bg-canvas);
+  --muted: var(--text-secondary);
+  --copper: #C59B70;
 }
 
+:root[data-theme="dark"],
 html.dark {
   color-scheme: dark;
-  --color-ink: #eae6df;
-  --color-ink-soft: #c8c1b7;
-  --color-paper: #12121a;
-  --color-paper-ui: #181823;
-  --color-paper-raised: #201f2b;
-  --color-leather: #29202a;
-  --color-accent: #d97348;
-  --color-accent-hover: #e18a61;
-  --color-accent-soft: #392a2c;
-  --color-amber: #eba834;
-  --color-sage: #66b2b5;
-  --color-muted: #a09bad;
-  --color-line: #2a2938;
-  --color-success: #83b49a;
-  --color-danger: #e18b80;
+
+  /* Quiet Luxury Literary — Night Ink */
+  --bg-canvas: #12121A;
+  --bg-surface: #1A1A24;
+  --bg-elevated: #222230;
+  --text-primary: #EAE6DF;
+  --text-secondary: #BDB6AC;
+  --accent-terracotta: #D97A54;
+  --accent-amber: #F0B44B;
+  --border-hairline: #2B2B38;
+
+  --color-ink: var(--text-primary);
+  --color-ink-soft: var(--text-secondary);
+  --color-paper: var(--bg-canvas);
+  --color-paper-ui: var(--bg-elevated);
+  --color-paper-raised: var(--bg-surface);
+  --color-leather: #25232E;
+  --color-accent: var(--accent-terracotta);
+  --color-accent-hover: #E18A61;
+  --color-accent-soft: #392A2C;
+  --color-amber: var(--accent-amber);
+  --color-sage: #83BFC0;
+  --color-muted: #A09BAD;
+  --color-line: var(--border-hairline);
+  --color-success: #83B49A;
+  --color-danger: #E18B80;
+
   --shadow-card: 0 10px 34px rgba(0, 0, 0, .16);
   --shadow-floating: 0 24px 70px rgba(0, 0, 0, .32);
+
+  --editorial-bg: var(--bg-canvas);
+  --editorial-card: var(--bg-elevated);
+  --editorial-paper: var(--bg-surface);
+  --editorial-ink: var(--text-primary);
+  --editorial-muted: var(--text-secondary);
+  --editorial-line: var(--border-hairline);
+  --editorial-terracotta: var(--accent-terracotta);
+  --editorial-terracotta-deep: var(--color-accent-hover);
+  --editorial-amber: var(--accent-amber);
+  --editorial-sage: var(--color-sage);
+  --editorial-wine: var(--color-leather);
+
+  --g-paper: var(--bg-canvas);
+  --g-paper-2: var(--bg-elevated);
+  --g-card: var(--bg-surface);
+  --g-ink: var(--text-primary);
+  --g-muted: var(--text-secondary);
+  --g-line: var(--border-hairline);
+  --g-orange: var(--accent-terracotta);
+  --g-orange-dark: var(--color-accent-hover);
+  --g-gold: var(--accent-amber);
+  --g-teal: var(--color-sage);
+  --ink: var(--text-primary);
+  --paper: var(--bg-canvas);
+  --muted: var(--text-secondary);
 }

@@ -1548,10 +1548,13 @@ export default function App() {
             <p>Katkı istatistikleri ve biyografi bilgileri yükleniyor.</p>
           </div> : <>
           <header className="profile-hero-card">
+            <div className="profile-cover-art" style={profile?.cover_url ? {backgroundImage: 'linear-gradient(180deg,rgba(28,22,18,.04),rgba(28,22,18,.32)),url("' + profile.cover_url + ')'} : undefined}>
+              {!profile?.cover_url && <span>HER YAZARIN BİR DÜNYASI VAR</span>}
+            </div>
             <div className="profile-hero-top">
               <div className="profile-avatar-wrap">
-                <div className="profile-avatar" aria-hidden="true">{(profile?.display_name || 'Y').slice(0,1).toLocaleUpperCase('tr-TR')}</div>
-                <span className="profile-seal" title="Doğrulanmış Atölye Yazarı">✦</span>
+                {profile?.avatar_url ? <img className="profile-avatar profile-avatar-image" src={profile.avatar_url} alt={profile?.display_name + ' profil fotoğrafı'} /> : <div className="profile-avatar" aria-hidden="true">{(profile?.display_name || 'Y').slice(0,1).toLocaleUpperCase('tr-TR')}</div>}
+                <span className="profile-seal" title="Atölye Yazarı">✦</span>
               </div>
               <div className="profile-identity">
                 <div className="profile-badges">
@@ -1567,6 +1570,9 @@ export default function App() {
                   <i aria-hidden="true"/>
                   <span><b>{profile?.following_count ?? 0}</b> takip</span>
                 </div>
+                {Object.entries(profile?.social_links || {}).filter(([,url]) => /^https?:\\/\\//i.test(url || '')).length > 0 && <div className="profile-social-links">
+                  {Object.entries(profile.social_links).filter(([,url]) => /^https?:\\/\\//i.test(url || '')).map(([key,url]) => <a key={key} href={url} target="_blank" rel="noopener noreferrer">{({instagram:'Instagram',x:'X',tiktok:'TikTok',youtube:'YouTube',website:'Web sitesi'})[key] || key} ↗</a>)}
+                </div>}
               </div>
               <div className="profile-hero-actions">
                 {publicProfileId !== userId ? (
@@ -1645,13 +1651,52 @@ export default function App() {
             </div>
           </div>}
 
+          <section className="profile-section-block profile-posts-section">
+            <div className="profile-block-head"><span className="eyebrow">YAZARIN NOT DEFTERİ</span><h2>Paylaşımlar</h2><p>Bu yazarın toplulukla paylaştığı düşünceler ve okuma notları.</p></div>
+            {publicProfileId === userId && <form className="author-post-composer" onSubmit={createAuthorPost}>
+              <label htmlFor="profile-post-content">Aklından geçenleri paylaş</label>
+              <textarea id="profile-post-content" rows={3} maxLength={2000} value={postContent} onChange={e=>setPostContent(e.target.value)} placeholder="Bir kitap, bir cümle, bir fikir ya da yazma sürecinden küçük bir not…"/>
+              <div><span>{postContent.length}/2000</span><button className="button" disabled={postBusy || !postContent.trim()}>{postBusy ? 'Paylaşılıyor…' : 'Paylaş'}</button></div>
+            </form>}
+            {authorPosts.length ? <div className="author-post-list">{authorPosts.map(post => <article className="author-post-card" key={post.id}>
+              <div className="author-post-head">
+                <button type="button" className="author-post-author" onClick={() => openProfile(post.author_id)}>
+                  {post.avatar_url ? <img src={post.avatar_url} alt="" /> : <span>{(post.author_name || 'Y').slice(0,1).toLocaleUpperCase('tr-TR')}</span>}
+                  <span><strong>{post.author_name}</strong><small>{new Date(post.created_at).toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'})}</small></span>
+                </button>
+                {post.author_id === userId && <button type="button" className="author-post-delete" onClick={() => deleteAuthorPost(post.id)} aria-label="Paylaşımı sil">×</button>}
+              </div>
+              <p>{post.body}</p>
+              <button type="button" className={'author-post-like' + (post.is_liked ? ' is-liked' : '')} onClick={() => togglePostLike(post)} aria-pressed={post.is_liked}>♡ <span>{post.likes_count}</span> Beğen</button>
+            </article>)}</div> : <div className="author-post-empty"><span>✧</span><strong>Henüz bir paylaşım yok.</strong><p>{publicProfileId === userId ? 'İstersen ilk notunu burada paylaşabilirsin. Paylaşım yapmak tamamen isteğe bağlı.' : 'Bu yazar henüz toplulukla bir not paylaşmamış.'}</p></div>}
+          </section>
+
           {publicProfileId === userId && <form id="profile-edit-section" className="profile-edit-card" onSubmit={saveProfile}>
             <div className="profile-edit-head">
               <div><span className="eyebrow">KİŞİSEL ALAN · YAZAR KÜNYEN</span><h2>Profilini düzenle</h2><p>Diğer hikâye üyeleri görünen adını, kalem biyografini ve katkı kartını görebilir.</p></div>
             </div>
+            <div className="profile-media-edit-grid">
+              <div className="profile-media-control">
+                <div className="profile-media-preview">{profileForm.avatar_url && !profileAvatarFile ? <img src={profileForm.avatar_url} alt="Mevcut profil fotoğrafı"/> : <span>{profileAvatarFile ? profileAvatarFile.name : 'Fotoğraf eklenmedi'}</span>}</div>
+                <label>Profil fotoğrafı<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>setProfileAvatarFile(e.target.files?.[0] || null)}/></label>
+                {profileForm.avatar_url && <button type="button" className="text-button" onClick={()=>{setProfileForm(v=>({...v,avatar_url:null}));setProfileAvatarFile(null);}}>Fotoğrafı kaldır</button>}
+              </div>
+              <div className="profile-media-control">
+                <div className="profile-cover-preview">{profileCoverFile ? profileCoverFile.name : profileForm.cover_url ? 'Kapak görseli eklendi' : 'Kapak görseli eklenmedi'}</div>
+                <label>Kapak görseli<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>setProfileCoverFile(e.target.files?.[0] || null)}/></label>
+                {profileForm.cover_url && <button type="button" className="text-button" onClick={()=>{setProfileForm(v=>({...v,cover_url:null}));setProfileCoverFile(null);}}>Kapağı kaldır</button>}
+              </div>
+              <p className="profile-media-note">Fotoğraf ve kapak tamamen isteğe bağlıdır. JPG, PNG veya WebP · En fazla 5 MB.</p>
+            </div>
             <div className="profile-edit-fields">
               <label>Görünen ad (Kalem adın)<input required minLength={2} maxLength={40} value={profileForm.display_name} onChange={e => setProfileForm(v => ({...v,display_name:e.target.value}))} placeholder="Örn. Selin Karahan"/></label>
               <label>Hakkımda &amp; Edebî İlgi Alanların<textarea rows={4} maxLength={500} value={profileForm.bio} onChange={e => setProfileForm(v => ({...v,bio:e.target.value}))} placeholder="Kendinden, sevdiğin anlatı türlerinden ve yazma alışkanlıklarından bahset…"/></label>
+            </div>
+            <div className="profile-social-edit">
+              <div><strong>Sosyal medya ve web</strong><p>Yalnızca eklediğin bağlantılar profilinde görünür.</p></div>
+              <div className="profile-social-fields">
+                {['instagram','x','tiktok','youtube','website'].map(key=><label key={key}>{({instagram:'Instagram',x:'X',tiktok:'TikTok',youtube:'YouTube',website:'Web sitesi'})[key]}<input type="url" value={profileForm.social_links?.[key] || ''} onChange={e=>setProfileForm(v=>({...v,social_links:{...(v.social_links||{}),[key]:e.target.value}}))} placeholder="https://…"/></label>)}
+              </div>
             </div>
             <div className="profile-edit-footer">
               <div className="profile-char-meter">
@@ -1781,6 +1826,24 @@ export default function App() {
             <button type="button" className="reader-back-cover-button" onClick={() => { const root = document.querySelector('.reader-page'); const top = root ? root.getBoundingClientRect().top + window.scrollY : window.scrollY; setReaderCoverOpen(false); requestAnimationFrame(() => window.scrollTo(0, top)); }}>← Kapağa dön</button>
           </>}
           </div>
+        </section>        {view === 'feed' ? <section className="community-feed-page">
+          <div className="community-feed-heading"><span className="eyebrow">ORTAK ROMAN TOPLULUĞU</span><h1>Yazarların dünyasından.</h1><p>Okuduklarını, düşündüklerini ve yazma yolculuğundan küçük parçaları paylaş.</p></div>
+          <form className="author-post-composer feed-composer" onSubmit={createAuthorPost}>
+            <label htmlFor="feed-post-content">Bugün ne paylaşmak istersin?</label>
+            <textarea id="feed-post-content" rows={3} maxLength={2000} value={postContent} onChange={e=>setPostContent(e.target.value)} placeholder="Bir kitap, bir cümle, bir fikir ya da yazma sürecinden küçük bir not…"/>
+            <div><span>{postContent.length}/2000</span><button className="button" disabled={postBusy || !postContent.trim()}>{postBusy ? 'Paylaşılıyor…' : 'Paylaş'}</button></div>
+          </form>
+          <div className="author-post-list community-post-list">{feedPosts.length ? feedPosts.map(post => <article className="author-post-card" key={post.id}>
+            <div className="author-post-head">
+              <button type="button" className="author-post-author" onClick={() => openProfile(post.author_id)}>
+                {post.avatar_url ? <img src={post.avatar_url} alt="" /> : <span>{(post.author_name || 'Y').slice(0,1).toLocaleUpperCase('tr-TR')}</span>}
+                <span><strong>{post.author_name}</strong><small>{new Date(post.created_at).toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'})}</small></span>
+              </button>
+              {post.author_id === userId && <button type="button" className="author-post-delete" onClick={() => deleteAuthorPost(post.id)} aria-label="Paylaşımı sil">×</button>}
+            </div>
+            <p>{post.body}</p>
+            <button type="button" className={'author-post-like' + (post.is_liked ? ' is-liked' : '')} onClick={() => togglePostLike(post)} aria-pressed={post.is_liked}>♡ <span>{post.likes_count}</span> Beğen</button>
+          </article>) : <div className="author-post-empty"><span>✧</span><strong>Akış henüz sessiz.</strong><p>Topluluğun ilk paylaşımını sen yapabilirsin.</p></div>}</div>
         </section> : view === 'home' ? <section className="home-page">
           <div className="home-welcome">
             <div>

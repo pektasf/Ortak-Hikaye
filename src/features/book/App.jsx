@@ -187,6 +187,15 @@ export default function App() {
   const [newStoryDescription, setNewStoryDescription] = useState('');
   const [newStoryTheme, setNewStoryTheme] = useState('');
   const [newStoryTargetWords, setNewStoryTargetWords] = useState(0);
+  const [newStoryWordsPerTurn, setNewStoryWordsPerTurn] = useState(50);
+  const [newStoryTurnDuration, setNewStoryTurnDuration] = useState(300);
+  const [newStoryRequiredPhrase, setNewStoryRequiredPhrase] = useState('');
+  const [storyWordsPerTurnDraft, setStoryWordsPerTurnDraft] = useState(50);
+  const [storyTurnDurationDraft, setStoryTurnDurationDraft] = useState(300);
+  const [storyRequiredPhraseDraft, setStoryRequiredPhraseDraft] = useState('');
+  const [wordChainMembers, setWordChainMembers] = useState([]);
+  const [wordChainOrder, setWordChainOrder] = useState([]);
+  const [wordChainStatus, setWordChainStatus] = useState(null);
   const [newChapterTitle, setNewChapterTitle] = useState('');
   const [storyBusy, setStoryBusy] = useState(false);
   const [storyInviteLinks, setStoryInviteLinks] = useState({});
@@ -702,8 +711,11 @@ export default function App() {
       setStoryDescriptionDraft(activeStory.description || '');
       setStoryTargetWordsDraft(activeStory.target_words ?? 0);
       setStoryWritingModeDraft(activeStory.writing_mode || 'collaborative');
+      setStoryWordsPerTurnDraft(activeStory.words_per_turn ?? 50);
+      setStoryTurnDurationDraft(activeStory.turn_duration_seconds ?? 300);
+      setStoryRequiredPhraseDraft(activeStory.required_phrase || '');
     }
-  }, [activeStory?.id, activeStory?.title, activeStory?.theme, activeStory?.description, activeStory?.target_words, activeStory?.writing_mode]);
+  }, [activeStory?.id, activeStory?.title, activeStory?.theme, activeStory?.description, activeStory?.target_words, activeStory?.writing_mode, activeStory?.words_per_turn, activeStory?.turn_duration_seconds, activeStory?.required_phrase]);
 
   useEffect(() => {
     if (!book || settingsDirty) return;
@@ -799,6 +811,18 @@ export default function App() {
       setStoryBusy(false);
       return;
     }
+    if (newStoryWritingMode === 'word_chain') {
+      const perTurn = Number(newStoryWordsPerTurn), duration = Number(newStoryTurnDuration);
+      if (!Number.isInteger(perTurn) || perTurn < 1 || perTurn > 500) {
+        setNotice('Tur başına kelime sınırı 1–500 arasında olmalı.'); setStoryBusy(false); return;
+      }
+      if (!Number.isInteger(duration) || duration < 30 || duration > 3600) {
+        setNotice('Tur süresi 30–3600 saniye arasında olmalı.'); setStoryBusy(false); return;
+      }
+      if (newStoryRequiredPhrase.trim().length > 120) {
+        setNotice('Zorunlu ifade en fazla 120 karakter olabilir.'); setStoryBusy(false); return;
+      }
+    }
     const { data, error } = await supabase.rpc('create_story', {
       p_book_id: book.id, p_title: newStoryTitle.trim(),
       p_description: newStoryDescription.trim()
@@ -806,7 +830,12 @@ export default function App() {
     if (error) setNotice('Hikâye oluşturulamadı: ' + error.message);
     else {
       const { data: configured, error: configError } = await supabase.from('stories').update({
-        theme: newStoryTheme.trim(), target_words: targetWords, writing_mode: newStoryWritingMode, mode_settings: {}
+        theme: newStoryTheme.trim(), target_words: targetWords, writing_mode: newStoryWritingMode,
+        ...(newStoryWritingMode === 'word_chain' ? {
+          words_per_turn: Number(newStoryWordsPerTurn),
+          turn_duration_seconds: Number(newStoryTurnDuration),
+          required_phrase: newStoryRequiredPhrase.trim()
+        } : {})
       }).eq('id', data.id).select().single();
       const createdStory = configError ? data : configured;
       setStories(items => [createdStory, ...items]);
@@ -815,6 +844,7 @@ export default function App() {
       setNewStoryDescription('');
       setNewStoryTheme('');
       setNewStoryTargetWords(0);
+      setNewStoryWordsPerTurn(50); setNewStoryTurnDuration(300); setNewStoryRequiredPhrase('');
       setNewStoryWritingMode('collaborative');
       setNewStoryModeChosen(false);
       setView('workspace');

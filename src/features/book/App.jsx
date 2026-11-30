@@ -1769,7 +1769,7 @@ export default function App() {
                   </button>
                   <button type="button" className="new-story-mode-card" onClick={() => {setNewStoryWritingMode('parallel');setNewStoryModeChosen(true);}}>
                     <span className="new-story-mode-number">02 · AYRI SESLER</span><strong>Aynı tema, farklı hikâyeler</strong>
-                    <small>Herkes aynı temadan yola çıkarak kendi hikâyesini yazar. Metinler, belirlenen tamamlanma koşulundan sonra birlikte açılır.</small>
+                    <small>Herkes aynı temadan yola çıkarak kendi hikâyesini yazar. Her katılımcı kendi anlatısını bağımsız biçimde geliştirir.</small>
                     <span className="new-story-mode-action">Bu biçimi seç →</span>
                   </button>
                   <button type="button" className="new-story-mode-card" onClick={() => {setNewStoryWritingMode('word_chain');setNewStoryModeChosen(true);}}>
@@ -1941,7 +1941,7 @@ export default function App() {
                   <span className="workspace-mode-card-top"><span>01</span><span>ORTAK ÜRETİM</span></span><span className="workspace-mode-icon">✍</span><strong>Ortak hikâye</strong><p>Herkes aynı hikâyeyi, aynı metin üzerinde birlikte yazar. Bölümler ortak bir eserde birleşir.</p><span className="workspace-mode-cta">Bu türle başla <b>→</b></span>
                 </button>
                 <button type="button" className="workspace-mode-card" onClick={() => {setNewStoryWritingMode('parallel');setNewStoryModeChosen(true);}}>
-                  <span className="workspace-mode-card-top"><span>02</span><span>AYRI SESLER</span></span><span className="workspace-mode-icon">◫</span><strong>Aynı tema, farklı hikâyeler</strong><p>Herkes aynı temadan kendi hikâyesini yazar. Katılımcıların metinleri tamamlanma koşulu sağlanana kadar gizli kalır.</p><span className="workspace-mode-cta">Bu türle başla <b>→</b></span>
+                  <span className="workspace-mode-card-top"><span>02</span><span>AYRI SESLER</span></span><span className="workspace-mode-icon">◫</span><strong>Aynı tema, farklı hikâyeler</strong><p>Herkes aynı temadan kendi hikâyesini yazar. Katılımcılar aynı temadan yola çıkarak birbirinden bağımsız hikâyeler oluşturur.</p><span className="workspace-mode-cta">Bu türle başla <b>→</b></span>
                 </button>
                 <button type="button" className="workspace-mode-card" onClick={() => {setNewStoryWritingMode('word_chain');setNewStoryModeChosen(true);}}>
                   <span className="workspace-mode-card-top"><span>03</span><span>SIRAYLA YAZIM</span></span><span className="workspace-mode-icon">↝</span><strong>Canlı kelime zinciri</strong><p>Yazarlar belirlenen sırayla, tur başına kelime sınırı ve süre içinde aynı hikâyeyi devam ettirir.</p><span className="workspace-mode-cta">Bu türle başla <b>→</b></span>

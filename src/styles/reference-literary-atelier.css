@@ -278,3 +278,43 @@ html.dark .reader-page-sheet{background:#1B1B26!important}
   position:relative;
   z-index:0;
 }
+
+
+/* Workspace reading preview: keep long chapter text readable without making
+   the entire workspace page grow to the full length of the chapter. */
+.chapter-read-preview{
+  position:relative;box-sizing:border-box;width:100%;
+  max-height:min(560px,68vh);overflow-y:auto;overflow-x:hidden;
+  overscroll-behavior:contain;scrollbar-gutter:stable;
+  padding:clamp(22px,3vw,38px) clamp(20px,4vw,54px);
+  border:1px solid var(--editorial-line);border-radius:5px;
+  background:var(--editorial-paper);color:var(--editorial-ink);
+  box-shadow:inset 0 0 32px rgba(28,27,24,.025);scroll-behavior:smooth;
+}
+.chapter-read-preview>.eyebrow{
+  display:block;position:sticky;top:-1px;z-index:1;width:max-content;max-width:100%;
+  margin:-4px 0 22px;padding:5px 9px;background:var(--editorial-paper);
+  border-bottom:1px solid var(--editorial-line);
+}
+.chapter-read-preview>p:not(.eyebrow){
+  max-width:68ch;margin:0 auto 1.15em;color:var(--editorial-ink);
+  font:400 18px/1.85 var(--font-reading);overflow-wrap:anywhere;
+}
+.chapter-read-preview>p:last-child{margin-bottom:0}
+.chapter-preview-empty{
+  padding:28px 20px;border:1px dashed var(--editorial-line);border-radius:4px;
+  color:var(--editorial-muted)!important;text-align:center;
+}
+.chapter-read-preview::-webkit-scrollbar{width:8px}
+.chapter-read-preview::-webkit-scrollbar-track{background:transparent}
+.chapter-read-preview::-webkit-scrollbar-thumb{background:var(--editorial-line);border:2px solid var(--editorial-paper);border-radius:8px}
+html.dark .chapter-read-preview{background:#1B1B26}
+html.dark .chapter-read-preview>.eyebrow{background:#1B1B26}
+@media(max-width:860px){
+ .chapter-read-preview{max-height:58vh;padding:24px 22px}
+ .chapter-read-preview>p:not(.eyebrow){font-size:17px;line-height:1.8}
+}
+@media(max-width:600px){
+ .chapter-read-preview{max-height:54vh;padding:20px 17px}
+ .chapter-read-preview>p:not(.eyebrow){font-size:16px;line-height:1.8}
+}

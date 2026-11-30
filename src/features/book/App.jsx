@@ -1295,27 +1295,132 @@ export default function App() {
         </section>
       </div> : <>
         {view === 'profile' ? <section className="profile-page">
-          <div className="profile-page-heading"><button className="text-button" onClick={() => setView('workspace')}>← Çalışma alanına dön</button><span className="eyebrow">ORTAK ROMAN · YAZAR KARTI</span></div>
-          <div className="profile-hero"><div className="profile-avatar">{(profile?.display_name || 'Y').slice(0,1).toLocaleUpperCase('tr-TR')}</div><div className="profile-identity"><span className="eyebrow">YAZAR · TOPLULUK PROFİLİ</span><h1>{profile?.display_name || 'Yazar'}</h1>{profile?.bio && <p className="profile-bio">{profile.bio}</p>}<p>Katılım: {profile?.member_since ? new Date(profile.member_since).toLocaleDateString('tr-TR',{year:'numeric',month:'long'}) : 'Yeni yazar'}</p><div className="profile-social-counts"><span><b>{profile?.followers_count ?? 0}</b> takipçi</span><span><b>{profile?.following_count ?? 0}</b> takip</span></div></div>{publicProfileId !== userId && <button className="button profile-follow-button" onClick={() => toggleFollow(publicProfileId,profile?.is_following)}>{profile?.is_following ? 'Takibi bırak' : '+ Takip et'}</button>}</div>
-          <div className="profile-stats-grid">
-            <article><strong>{profile?.stats?.stories_created ?? 0}</strong><span>Hikâye başlattı</span></article>
-            <article><strong>{profile?.stats?.stories_joined ?? 0}</strong><span>Hikâyeye katıldı</span></article>
-            <article><strong>{profile?.stats?.chapters_written ?? 0}</strong><span>Bölüm oluşturdu</span></article>
-            <article><strong>{Number(profile?.stats?.words_authored_current || 0).toLocaleString('tr-TR')}</strong><span>Yazdığı paragraflardaki kelime</span></article>
-            <article><strong>{profile?.stats?.paragraphs_written ?? 0}</strong><span>Yazdığı paragraf</span></article>
-            <article><strong>{profile?.stats?.paragraphs_last_edited ?? 0}</strong><span>Başkasının paragrafına katkı</span></article>
-            <article><strong>{profile?.stats?.writers_invited ?? 0}</strong><span>Davetle katılan yazar</span></article>
-            <article><strong>{profile?.stats?.invite_links_created ?? 0}</strong><span>Davet bağlantısı oluşturdu</span></article>
-            <article><strong>{profile?.stats?.chapter_edits ?? 0}</strong><span>Bölüm düzenlemesi</span></article>
-            <article><strong>{profile?.stats?.sentences_highlighted ?? 0}</strong><span>Altını çizdiği cümle</span></article>
+          <div className="profile-page-heading">
+            <button className="text-button" onClick={() => setView('workspace')}>← Çalışma alanına dön</button>
+            <span className="eyebrow">ORTAK ROMAN · YAZAR KARTI</span>
+            <button className="text-button" onClick={() => setView('discover')}>Topluluğu keşfet →</button>
           </div>
-          <p className="profile-stat-note">Kelime sayısı, ilk yazarı olduğun paragrafların güncel metninden hesaplanır; paragrafı sonradan düzenleyen kişinin eklediği veya çıkardığı kelimeler ayrı hesaplanmaz. Eski metinlerin yazarı bilinmediği için katkı istatistiklerine dahil edilmez. Altını çizdiğin cümleler ortak metinde görünür ve yazar profiline sayılır.</p>
-          {publicProfileId === userId && <form className="profile-edit-card" onSubmit={saveProfile}>
-            <div><span className="eyebrow">KİŞİSEL ALAN</span><h2>Profilini düzenle</h2><p>Diğer hikâye üyeleri adını ve kısa tanıtımını görebilir.</p></div>
-            <label>Görünen ad<input required minLength={2} maxLength={40} value={profileForm.display_name} onChange={e => setProfileForm(v => ({...v,display_name:e.target.value}))}/></label>
-            <label>Hakkımda<textarea rows={4} maxLength={500} value={profileForm.bio} onChange={e => setProfileForm(v => ({...v,bio:e.target.value}))} placeholder="Kendinden ve yazmayı sevdiğin hikâyelerden bahset…"/></label>
-            <div className="profile-edit-footer"><span>{profileForm.bio.length}/500</span><button className="button" disabled={profileBusy || !profileForm.display_name.trim()}>{profileBusy ? 'Kaydediliyor…' : 'Profili kaydet'}</button></div>
+
+          {!profile && profileBusy ? <div className="profile-loading-card" role="status" aria-live="polite">
+            <span className="eyebrow">YAZAR ARŞİVİ</span>
+            <h2>Yazar kartı hazırlanıyor…</h2>
+            <p>Katkı istatistikleri ve biyografi bilgileri yükleniyor.</p>
+          </div> : <>
+          <header className="profile-hero-card">
+            <div className="profile-hero-top">
+              <div className="profile-avatar-wrap">
+                <div className="profile-avatar" aria-hidden="true">{(profile?.display_name || 'Y').slice(0,1).toLocaleUpperCase('tr-TR')}</div>
+                <span className="profile-seal" title="Doğrulanmış Atölye Yazarı">✦</span>
+              </div>
+              <div className="profile-identity">
+                <div className="profile-badges">
+                  <span className="eyebrow">{publicProfileId === userId ? 'KİŞİSEL YAZAR KARTIN' : 'ATÖLYE YAZARI'}</span>
+                  {publicProfileId === userId && role === 'owner' && <span className="profile-role-pill">Kurucu Editör</span>}
+                </div>
+                <h1>{profile?.display_name || 'Yazar'}</h1>
+                <p className="profile-bio">{profile?.bio || (publicProfileId === userId ? 'Henüz bir yazar biyografisi eklemedin. Aşağıdaki kalem alanından kendini ve edebî dünyanı tanıtabilirsin.' : 'Bu yazar henüz kısa tanıtım metni eklemedi.')}</p>
+                <div className="profile-meta-strip">
+                  <span>Katılım: <strong>{profile?.member_since ? new Date(profile.member_since).toLocaleDateString('tr-TR',{year:'numeric',month:'long'}) : 'Yeni yazar'}</strong></span>
+                  <i aria-hidden="true"/>
+                  <span><b>{profile?.followers_count ?? 0}</b> takipçi</span>
+                  <i aria-hidden="true"/>
+                  <span><b>{profile?.following_count ?? 0}</b> takip</span>
+                </div>
+              </div>
+              <div className="profile-hero-actions">
+                {publicProfileId !== userId ? (
+                  <button className={'button ' + (profile?.is_following ? 'light' : '') + ' profile-follow-button'} onClick={() => toggleFollow(publicProfileId, profile?.is_following)}>
+                    {profile?.is_following ? '✓ Takip ediliyor' : '+ Yazarı takip et'}
+                  </button>
+                ) : (
+                  <>
+                    <button type="button" className="button" onClick={() => setView('workspace')}>✎ Yazmaya devam et</button>
+                    <button type="button" className="button light" onClick={() => document.getElementById('profile-edit-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>Profili düzenle</button>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="profile-highlight-strip">
+              <div>
+                <small>NET KELİME KATKISI</small>
+                <strong>{Number(profile?.stats?.words_authored_current || 0).toLocaleString('tr-TR')}</strong>
+              </div>
+              <div>
+                <small>YAZILAN PARAGRAF</small>
+                <strong>{profile?.stats?.paragraphs_written ?? 0}</strong>
+              </div>
+              <div>
+                <small>BAŞLATILAN &amp; KATILINAN ESER</small>
+                <strong>{(profile?.stats?.stories_created ?? 0) + (profile?.stats?.stories_joined ?? 0)}</strong>
+              </div>
+              <div>
+                <small>CÜMLE VURGUSU</small>
+                <strong>{profile?.stats?.sentences_highlighted ?? 0}</strong>
+              </div>
+            </div>
+          </header>
+
+          <div className="profile-section-block">
+            <div className="profile-block-head">
+              <span className="eyebrow">DETAYLI KALEM DÖKÜMÜ</span>
+              <h2>Atölye İstatistikleri</h2>
+            </div>
+            <div className="profile-stats-grid">
+              <article><small>ESER KURGUSU</small><strong>{profile?.stats?.stories_created ?? 0}</strong><span>Hikâye başlattı</span></article>
+              <article><small>KOLEKTİF KATILIM</small><strong>{profile?.stats?.stories_joined ?? 0}</strong><span>Hikâyeye katıldı</span></article>
+              <article><small>BÖLÜM MİMARİSİ</small><strong>{profile?.stats?.chapters_written ?? 0}</strong><span>Bölüm oluşturdu</span></article>
+              <article><small>ÖZGÜN METİN</small><strong>{Number(profile?.stats?.words_authored_current || 0).toLocaleString('tr-TR')}</strong><span>Paragraflarındaki kelime</span></article>
+              <article><small>PARAGRAF İZİ</small><strong>{profile?.stats?.paragraphs_written ?? 0}</strong><span>Yazdığı paragraf</span></article>
+              <article><small>ORTAK DOKUNUŞ</small><strong>{profile?.stats?.paragraphs_last_edited ?? 0}</strong><span>Başkasının paragrafına katkı</span></article>
+              <article><small>DAVET ETKİSİ</small><strong>{profile?.stats?.writers_invited ?? 0}</strong><span>Davetle katılan yazar</span></article>
+              <article><small>DAVET BAĞLANTISI</small><strong>{profile?.stats?.invite_links_created ?? 0}</strong><span>Davet bağlantısı oluşturdu</span></article>
+              <article><small>SÜRÜM GEÇMİŞİ</small><strong>{profile?.stats?.chapter_edits ?? 0}</strong><span>Bölüm düzenlemesi</span></article>
+              <article><small>OKUR NOTU</small><strong>{profile?.stats?.sentences_highlighted ?? 0}</strong><span>Altını çizdiği cümle</span></article>
+            </div>
+            <p className="profile-stat-note">Kelime sayısı, ilk yazarı olduğun paragrafların güncel metninden hesaplanır; paragrafı sonradan düzenleyen kişinin eklediği veya çıkardığı kelimeler ayrı hesaplanmaz. Eski metinlerin yazarı bilinmediği için katkı istatistiklerine dahil edilmez.</p>
+          </div>
+
+          {publicProfileId === userId && stories.length > 0 && <div className="profile-section-block">
+            <div className="profile-block-head">
+              <div><span className="eyebrow">KÜTÜPHANE VİTRİNİ</span><h2>Kaleminin Geçtiği Eserler</h2></div>
+              <button type="button" className="text-button" onClick={() => setView('workspace')}>Çalışma alanına git →</button>
+            </div>
+            <div className="profile-works-grid">
+              {stories.slice(0, 6).map(story => (
+                <article className="profile-work-card" key={story.id}>
+                  <div className="profile-work-meta">
+                    <span className="profile-work-role">{story.owner_id === userId ? 'KURUCU YAZAR' : 'ORTAK YAZAR'}</span>
+                    <span className={'status-pill ' + story.status}>{story.status === 'published' ? 'Yayında' : story.status === 'archived' ? 'Arşiv' : 'Taslak'}</span>
+                  </div>
+                  <h3>{story.title}</h3>
+                  <p>{story.description || 'Bu eser henüz özet metni eklenmeden geliştiriliyor.'}</p>
+                  <div className="profile-work-actions">
+                    <button type="button" className="button light" onClick={() => { setActiveStoryId(story.id); setView('workspace'); }}>Stüdyoda aç</button>
+                    <button type="button" className="text-button" onClick={() => { setActiveStoryId(story.id); setReadingIndex(0); setReaderPageIndex(0); setView('reader'); }}>Kitabı oku →</button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>}
+
+          {publicProfileId === userId && <form id="profile-edit-section" className="profile-edit-card" onSubmit={saveProfile}>
+            <div className="profile-edit-head">
+              <div><span className="eyebrow">KİŞİSEL ALAN · YAZAR KÜNYEN</span><h2>Profilini düzenle</h2><p>Diğer hikâye üyeleri görünen adını, kalem biyografini ve katkı kartını görebilir.</p></div>
+            </div>
+            <div className="profile-edit-fields">
+              <label>Görünen ad (Kalem adın)<input required minLength={2} maxLength={40} value={profileForm.display_name} onChange={e => setProfileForm(v => ({...v,display_name:e.target.value}))} placeholder="Örn. Selin Karahan"/></label>
+              <label>Hakkımda &amp; Edebî İlgi Alanların<textarea rows={4} maxLength={500} value={profileForm.bio} onChange={e => setProfileForm(v => ({...v,bio:e.target.value}))} placeholder="Kendinden, sevdiğin anlatı türlerinden ve yazma alışkanlıklarından bahset…"/></label>
+            </div>
+            <div className="profile-edit-footer">
+              <div className="profile-char-meter">
+                <span>{profileForm.bio.length} / 500 karakter</span>
+                <div className="profile-char-bar"><i style={{width: Math.min(100, (profileForm.bio.length / 500) * 100) + '%'}}/></div>
+              </div>
+              <button className="button" disabled={profileBusy || !profileForm.display_name.trim()}>{profileBusy ? 'Kaydediliyor…' : 'Değişiklikleri kaydet'}</button>
+            </div>
           </form>}
+          </>}
         </section> : view === 'discover' ? (() => {
           const filteredAuthors = discoverAuthors.filter(author =>
             discoverFilter === 'following' ? Boolean(author.is_following) : true
@@ -1358,6 +1463,7 @@ export default function App() {
         })() : view === 'reader' ? <section className={'reader-page' + (readerFocusMode ? ' reader-focus-mode' : '')}>
           <div className="reader-topline"><button className="text-button" onClick={() => setView('workspace')}>← Çalışma alanı</button><span className="eyebrow">ORTAK ROMAN · KİTAP OKUYUCU</span><button className="text-button" onClick={() => setView('home')}>Kitaplığıma dön</button></div>
           {readerCoverOpen && <div className="reader-toolbar">
+            {stories.length > 1 && <label className="reader-select-field"><span>ESER</span><select value={activeStoryId} onChange={e=>{setActiveStoryId(e.target.value);setReadingIndex(0);setReaderPageIndex(0);}}>{stories.map(story=><option key={story.id} value={story.id}>{story.title}</option>)}</select></label>}
             <label className="reader-select-field"><span>BÖLÜM</span><select value={readerChapter?.id || ''} onChange={e=>{const index=readerChapters.findIndex(item=>item.id===e.target.value);setReadingIndex(Math.max(0,index));setReaderPageIndex(0);}}>{readerChapters.map((chapter,index)=><option key={chapter.id} value={chapter.id}>{String(index+1).padStart(2,'0')} · {chapter.title}{chapter.status==='published'?'':' · Çalışma nüshası'}</option>)}</select></label>
             <label className="reader-select-field"><span>GÖRÜNÜM</span><select value={readerLayout} onChange={e=>{setReaderLayout(e.target.value);setReaderPageIndex(0);setReaderTurn(null);}}><option value="spread">Açık kitap · iki sayfa</option><option value="single">Tek sayfa</option><option value="scroll">Kesintisiz kaydırma</option></select></label>
             <div className="reader-type-tools" role="group" aria-label="Yazı boyutu">
@@ -1619,8 +1725,13 @@ export default function App() {
         </section>}
         </>}
       </>}
-      {notice && <div className="notice" role="status">{notice}<button onClick={() => setNotice('')} aria-label="Bildirimi kapat">×</button></div>}
+      {notice && <div className="notice" role="status" aria-live="polite"><span className="notice-mark" aria-hidden="true">✦</span><span className="notice-text">{notice}</span><button type="button" onClick={() => setNotice('')} aria-label="Bildirimi kapat">×</button></div>}
     </main>
-    <footer className="site-footer">ORTAK ROMAN <span>Birlikte yazılır.</span></footer>
+    <footer className="site-footer">
+      <div className="site-footer-inner">
+        <span className="site-footer-brand">✦ ORTAK ROMAN</span>
+        <span className="site-footer-tagline">Birlikte yazılır, tek bir kitap gibi okunur.</span>
+      </div>
+    </footer>
   </div>;
 }

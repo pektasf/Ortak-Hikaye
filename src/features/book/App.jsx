@@ -714,6 +714,9 @@ export default function App() {
       setStoryWordsPerTurnDraft(activeStory.words_per_turn ?? 50);
       setStoryTurnDurationDraft(activeStory.turn_duration_seconds ?? 300);
       setStoryRequiredPhraseDraft(activeStory.required_phrase || '');
+      setStoryWordsPerTurnDraft(activeStory.words_per_turn ?? 50);
+      setStoryTurnDurationDraft(activeStory.turn_duration_seconds ?? 300);
+      setStoryRequiredPhraseDraft(activeStory.required_phrase || '');
     }
   }, [activeStory?.id, activeStory?.title, activeStory?.theme, activeStory?.description, activeStory?.target_words, activeStory?.writing_mode, activeStory?.words_per_turn, activeStory?.turn_duration_seconds, activeStory?.required_phrase]);
 
@@ -1236,12 +1239,18 @@ export default function App() {
     setStorySettingsBusy(true);
     const { data, error } = await supabase.from('stories').update({
       theme: storyThemeDraft.trim(), description: storyDescriptionDraft.trim(),
-      target_words: targetWords, writing_mode: storyWritingModeDraft, updated_at: new Date().toISOString()
+      target_words: targetWords, writing_mode: storyWritingModeDraft,
+      ...(storyWritingModeDraft === 'word_chain' ? {
+        words_per_turn: Number(storyWordsPerTurnDraft),
+        turn_duration_seconds: Number(storyTurnDurationDraft),
+        required_phrase: storyRequiredPhraseDraft.trim()
+      } : {}),
+      updated_at: new Date().toISOString()
     }).eq('id', activeStory.id).select().single();
     if (error) setNotice('Hikâye ayarları kaydedilemedi: ' + error.message);
     else {
       setStories(items => items.map(item => item.id === data.id ? data : item));
-      setNotice('Hikâye modu, konusu, açıklaması ve kelime sınırı kaydedildi.');
+      setNotice('Hikâye modu, konusu, açıklaması ve kelime zinciri ayarları kaydedildi.');
     }
     setStorySettingsBusy(false);
   }
@@ -1725,6 +1734,13 @@ export default function App() {
                     <textarea rows={2} maxLength={1200} value={newStoryTheme} onChange={e => setNewStoryTheme(e.target.value)} placeholder="Yazarların etrafında buluşacağı konu veya dünya (isteğe bağlı)" aria-label="Eser konusu ve teması"/>
                   </label>
                   <label className="story-create-limit">Toplam kelime sınırı <input type="number" min="0" max="1000000" step="100" value={newStoryTargetWords} onChange={e => setNewStoryTargetWords(e.target.value)}/><small>0 = sınırsız</small></label>
+                  {newStoryWritingMode === 'word_chain' && <div className="word-chain-config">
+                    <h3>Canlı kelime zinciri ayarları</h3>
+                    <label>Tur başına kelime sınırı <input type="number" min="1" max="500" value={newStoryWordsPerTurn} onChange={e=>setNewStoryWordsPerTurn(e.target.value)}/><small>Her yazarın tek turda yazabileceği en fazla kelime.</small></label>
+                    <label>Tur süresi (saniye) <input type="number" min="30" max="3600" step="30" value={newStoryTurnDuration} onChange={e=>setNewStoryTurnDuration(e.target.value)}/><small>30 saniye – 60 dakika.</small></label>
+                    <label>Zorunlu ifade (isteğe bağlı) <input type="text" maxLength="120" value={newStoryRequiredPhrase} onChange={e=>setNewStoryRequiredPhrase(e.target.value)} placeholder="Her turda geçmesi gereken ifade"/><small>Belirtilirse metinde aynen bulunmalı.</small></label>
+                    <p>Yazar sırası, davet ettiğin katılımcılar katıldıktan sonra eser ayarlarından düzenlenebilir.</p>
+                  </div>}
                   <button className="button full" disabled={storyBusy || !newStoryTitle.trim() || !book?.id}>{storyBusy ? 'Oluşturuluyor…' : '+ Eseri oluştur'}</button>
                   <button type="button" className="text-button new-story-cancel" onClick={() => {setNewStoryModeChosen(false);setActiveStoryId('');}}>Vazgeç</button>
                 </form>

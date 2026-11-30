@@ -1045,6 +1045,7 @@ export default function App() {
       setProfileAvatarFile(null); setProfileCoverFile(null);
       setAuthorPosts(posts || []);
       if (postsError) setNotice('Profil paylaşımları yüklenemedi: ' + postsError.message);
+      setPostType('text');
       setView('profile');
     }
     setProfileBusy(false);

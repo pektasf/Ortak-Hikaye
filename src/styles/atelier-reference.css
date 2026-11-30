@@ -449,3 +449,45 @@ html.dark .chapter-blocks-editor {
   .nav-link,
   .nav-theme-toggle { transition: none !important; }
 }
+
+
+/* Clear, accessible primary action for resuming chapter writing */
+.chapter-editor .continue-writing-button {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 10px 17px !important;
+  border: 1px solid rgba(192, 97, 58, .34) !important;
+  border-radius: 10px !important;
+  background: rgba(192, 97, 58, .10) !important;
+  color: var(--accent-terracotta) !important;
+  font: 650 14px/1.35 var(--font-ui) !important;
+  letter-spacing: .005em;
+  white-space: nowrap;
+  transition: background .18s ease, border-color .18s ease, transform .18s ease;
+}
+
+.chapter-editor .continue-writing-button:hover:not(:disabled) {
+  background: rgba(192, 97, 58, .16) !important;
+  border-color: var(--accent-terracotta) !important;
+  transform: translateY(-1px);
+}
+
+.chapter-editor .continue-writing-button:focus-visible {
+  outline: 3px solid rgba(192, 97, 58, .28);
+  outline-offset: 3px;
+}
+
+.chapter-editor .continue-writing-button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+
+@media (max-width: 720px) {
+  .chapter-editor .continue-writing-button {
+    min-height: 44px;
+    padding: 11px 14px !important;
+    font-size: 14px !important;
+  }
+}

@@ -1,6 +1,9 @@
-/* Ortak Roman — editorial design system */
+/* Ortak Roman — canonical design tokens.
+   This file is imported after feature styles so every screen shares one theme source. */
 :root {
   color-scheme: light;
+
+  /* Core palette */
   --color-ink: #1c1b18;
   --color-ink-soft: #49443b;
   --color-paper: #faf9f1;
@@ -16,18 +19,60 @@
   --color-line: #e5e1d3;
   --color-success: #527765;
   --color-danger: #a64f45;
-  --shadow-card: 0 10px 34px rgba(39, 31, 23, .055);
-  --shadow-floating: 0 24px 70px rgba(39, 31, 23, .15);
-  --radius-sm: 9px;
-  --radius-md: 14px;
-  --radius-lg: 22px;
+
+  /* Typography */
   --font-reading: 'Crimson Pro', Georgia, serif;
-  --font-ui: 'Plus Jakarta Sans', Arial, sans-serif;
+  --font-ui: 'Inter', Arial, sans-serif;
   --font-display: 'Cormorant Garamond', Georgia, serif;
   --font-mono: 'JetBrains Mono', monospace;
+
+  /* Shape, depth and layout */
+  --shadow-card: 0 10px 34px rgba(39, 31, 23, .055);
+  --shadow-floating: 0 24px 70px rgba(39, 31, 23, .15);
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 22px;
   --content-width: 1240px;
   --focus-ring: 0 0 0 3px rgba(192, 97, 58, .2);
+
+  /* Compatibility aliases — legacy screen styles consume these names. */
+  --editorial-bg: var(--color-paper);
+  --editorial-card: var(--color-paper-ui);
+  --editorial-paper: var(--color-paper-raised);
+  --editorial-ink: var(--color-ink);
+  --editorial-muted: var(--color-muted);
+  --editorial-line: var(--color-line);
+  --editorial-terracotta: var(--color-accent);
+  --editorial-terracotta-deep: var(--color-accent-hover);
+  --editorial-amber: var(--color-amber);
+  --editorial-sage: var(--color-sage);
+  --editorial-wine: var(--color-leather);
+
+  --g-paper: var(--color-paper);
+  --g-paper-2: var(--color-paper-ui);
+  --g-card: var(--color-paper-raised);
+  --g-ink: var(--color-ink);
+  --g-muted: var(--color-muted);
+  --g-line: var(--color-line);
+  --g-orange: var(--color-accent);
+  --g-orange-dark: var(--color-accent-hover);
+  --g-gold: var(--color-amber);
+  --g-teal: var(--color-sage);
+  --g-shadow: var(--shadow-card);
+  --g-display: var(--font-display);
+  --g-reading: var(--font-reading);
+  --g-ui: var(--font-ui);
+  --g-mono: var(--font-mono);
+
+  /* Older global aliases retained while legacy selectors are migrated. */
+  --ink: var(--color-ink);
+  --wine: var(--color-leather);
+  --wine-deep: #321e25;
+  --paper: var(--color-paper);
+  --muted: var(--color-muted);
+  --copper: #c59b70;
 }
+
 html.dark {
   color-scheme: dark;
   --color-ink: #eae6df;

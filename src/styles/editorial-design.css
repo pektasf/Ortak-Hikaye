@@ -1,29 +1,4 @@
-/* GEMINI DESIGN REFERENCE ADAPTATION — production app styles */
-:root {
-  --editorial-bg: #faf9f1;
-  --editorial-card: #f3f0e4;
-  --editorial-paper: #fffef9;
-  --editorial-ink: #1c1b18;
-  --editorial-muted: #777267;
-  --editorial-line: #e5e1d3;
-  --editorial-terracotta: #c0613a;
-  --editorial-terracotta-deep: #a8512d;
-  --editorial-amber: #eba834;
-  --editorial-sage: #2e6f73;
-  --editorial-wine: #38252a;
-}
-html.dark {
-  --editorial-bg: #12121a;
-  --editorial-card: #181823;
-  --editorial-paper: #201f2b;
-  --editorial-ink: #eae6df;
-  --editorial-muted: #a09bad;
-  --editorial-line: #2a2938;
-  --editorial-terracotta: #d97348;
-  --editorial-terracotta-deep: #e18a61;
-  --editorial-sage: #66b2b5;
-  --editorial-wine: #29202a;
-}
+/* Palette and typography tokens are centralized in tokens.css. */
 html { scroll-behavior: smooth; }
 body {
   background-color: var(--editorial-bg);

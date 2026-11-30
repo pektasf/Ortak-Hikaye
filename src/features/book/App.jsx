@@ -1901,6 +1901,7 @@ export default function App() {
         <section className="workspace-grid">
           <aside className="workspace-sidebar">
             <div className="sidebar-heading"><div><span className="eyebrow">KÜTÜPHANE</span><h2>Hikâyeler</h2></div><span className="story-count">{stories.length}</span></div>
+            <button type="button" className="workspace-new-story-button" onClick={beginNewStory}><span>＋</span> Yeni eser başlat</button>
             <div className="story-nav">
               {stories.map(story => <button key={story.id} className={'story-nav-item' + (story.id === activeStoryId ? ' active' : '')} onClick={() => {
                 if (editorDirty && !window.confirm('Kaydedilmemiş değişikliklerin var. Hikâye değiştirmek istiyor musun?')) return;
@@ -1908,64 +1909,12 @@ export default function App() {
               }}>
                 <span className="story-nav-icon">✳</span><span><strong>{story.title}</strong><small>{story.owner_id === userId ? 'Senin hikâyen' : 'Katıldığın hikâye'}</small></span>
               </button>)}
-              {!stories.length && <p className="empty-small">Henüz hikâye yok. İlk hikâyeni oluştur.</p>}
+              {!stories.length && <p className="empty-small">Kütüphanen henüz boş. İlk eserini başlatmak için yukarıdaki düğmeyi kullan.</p>}
             </div>
             {activeStory && <div className="sidebar-invite">
               <button className="button light full" disabled={storyBusy} onClick={() => makeStoryInvite(activeStory.id)}>↗ Yazar davet et</button>
               {storyInviteLinks[activeStory.id] && <div className="story-link-copy"><input readOnly value={storyInviteLinks[activeStory.id]} onFocus={e => e.target.select()} /><button className="button light" onClick={() => copyLink(storyInviteLinks[activeStory.id])}>Kopyala</button></div>}
             </div>}
-            <div className="new-story">
-              <span className="eyebrow">{newStoryModeChosen ? 'ESERİNİN TEMEL BİLGİLERİ' : 'YENİ BİR BAŞLANGIÇ'}</span>
-              {!newStoryModeChosen ? <>
-                <h3 className="new-story-question">Ne tür bir eser başlatmak istiyorsun?</h3>
-                <p className="new-story-intro">Önce yazma biçimini seç. Eserini oluşturduktan sonra yazarları davet edebilirsin.</p>
-                <div className="new-story-mode-options">
-                  <button type="button" className="new-story-mode-card" onClick={() => {setNewStoryWritingMode('collaborative');setNewStoryModeChosen(true);}}>
-                    <span className="new-story-mode-number">01 · BİRLİKTE</span><strong>Ortak hikâye</strong>
-                    <small>Herkes aynı hikâyeyi, aynı metin üzerinde birlikte geliştirir. Bölümler ortak bir eserde birleşir.</small>
-                    <span className="new-story-mode-action">Bu biçimi seç →</span>
-                  </button>
-                  <button type="button" className="new-story-mode-card" onClick={() => {setNewStoryWritingMode('parallel');setNewStoryModeChosen(true);}}>
-                    <span className="new-story-mode-number">02 · AYRI SESLER</span><strong>Aynı tema, farklı hikâyeler</strong>
-                    <small>Herkes aynı temadan yola çıkarak kendi hikâyesini yazar. Her katılımcı kendi anlatısını bağımsız biçimde geliştirir.</small>
-                    <span className="new-story-mode-action">Bu biçimi seç →</span>
-                  </button>
-                  <button type="button" className="new-story-mode-card" onClick={() => {setNewStoryWritingMode('word_chain');setNewStoryModeChosen(true);}}>
-                    <span className="new-story-mode-number">03 · SIRAYLA</span><strong>Canlı kelime zinciri</strong>
-                    <small>Yazarlar belirlenen sırayla, kendilerine ayrılan kelime sınırı içinde aynı hikâyeyi devam ettirir.</small>
-                    <span className="new-story-mode-action">Bu biçimi seç →</span>
-                  </button>
-                </div>
-                <p className="new-story-mode-note">Yazma biçimini seçtikten sonra eser bilgilerini doldurabilir, katılımcıları davet ederek yazmaya başlayabilirsin.</p>
-              </> : <>
-                <div className="new-story-selected-mode">
-                  <span>SEÇİLEN YAZMA BİÇİMİ</span>
-                  <strong>{newStoryWritingMode==='collaborative'?'Ortak hikâye':newStoryWritingMode==='parallel'?'Aynı tema, farklı hikâyeler':'Canlı kelime zinciri'}</strong>
-                  <button type="button" className="text-button" onClick={() => setNewStoryModeChosen(false)}>Türü değiştir</button>
-                </div>
-                <form onSubmit={createStory}>
-                  <label className="new-story-field">Eserin adı
-                    <input required maxLength={120} value={newStoryTitle} onChange={e => setNewStoryTitle(e.target.value)} placeholder="Eserine bir ad ver" aria-label="Yeni eser adı"/>
-                  </label>
-                  <label className="new-story-field">Kısa açıklama
-                    <textarea rows={2} maxLength={600} value={newStoryDescription} onChange={e => setNewStoryDescription(e.target.value)} placeholder="Eserini kısaca tanıt (isteğe bağlı)" aria-label="Eser açıklaması"/>
-                  </label>
-                  <label className="new-story-field">Konu / ortak tema
-                    <textarea rows={2} maxLength={1200} value={newStoryTheme} onChange={e => setNewStoryTheme(e.target.value)} placeholder="Yazarların etrafında buluşacağı konu veya dünya (isteğe bağlı)" aria-label="Eser konusu ve teması"/>
-                  </label>
-                  <label className="story-create-limit">Toplam kelime sınırı <input type="number" min="0" max="1000000" step="100" value={newStoryTargetWords} onChange={e => setNewStoryTargetWords(e.target.value)}/><small>0 = sınırsız</small></label>
-                  {newStoryWritingMode === 'word_chain' && <div className="word-chain-config">
-                    <h3>Canlı kelime zinciri ayarları</h3>
-                    <label>Tur başına kelime sınırı <input type="number" min="1" max="500" value={newStoryWordsPerTurn} onChange={e=>setNewStoryWordsPerTurn(e.target.value)}/><small>Her yazarın tek turda yazabileceği en fazla kelime.</small></label>
-                    <label>Tur süresi (saniye) <input type="number" min="30" max="3600" step="30" value={newStoryTurnDuration} onChange={e=>setNewStoryTurnDuration(e.target.value)}/><small>30 saniye – 60 dakika.</small></label>
-                    <label>Zorunlu ifade (isteğe bağlı) <input type="text" maxLength="120" value={newStoryRequiredPhrase} onChange={e=>setNewStoryRequiredPhrase(e.target.value)} placeholder="Her turda geçmesi gereken ifade"/><small>Belirtilirse metinde aynen bulunmalı.</small></label>
-                    <p>Yazar sırası, davet ettiğin katılımcılar katıldıktan sonra eser ayarlarından düzenlenebilir.</p>
-                  </div>}
-                  <button className="button full" disabled={storyBusy || !newStoryTitle.trim() || !book?.id}>{storyBusy ? 'Oluşturuluyor…' : '+ Eseri oluştur'}</button>
-                  <button type="button" className="text-button new-story-cancel" onClick={() => {setNewStoryModeChosen(false);setActiveStoryId('');}}>Vazgeç</button>
-                </form>
-              </>}
-            </div>
           </aside>
 
           <section className="workspace-main">
@@ -2092,20 +2041,63 @@ export default function App() {
                   </form> : <div className="chapter-empty"><span>✳</span><h3>İlk bölümü yazmaya başla.</h3><p>Bu hikâyeye bir bölüm ekle; davet ettiğin yazarlar da birlikte geliştirebilir.</p></div>}
                 </div>
               </div>
-            </> : <div className="workspace-start-panel">
-              <div className="workspace-start-intro"><span className="eyebrow">YAZARLIK ATÖLYESİ</span><h2>Nasıl bir hikâye yazmak istersin?</h2><p>Bir yazma biçimi seç. Her seçeneğin çalışma düzeni farklı; sana uygun olanı seçerek başlayabilirsin.</p></div>
+            </> : newStoryModeChosen ? <div className="workspace-start-panel workspace-create-panel">
+              <div className="workspace-start-intro workspace-create-intro">
+                <span className="eyebrow">YENİ ESER · 02 / 02</span>
+                <h2>Eserinin temelini oluşturalım.</h2>
+                <p>Önce temel bilgileri belirle. Daha sonra yazarları davet edip birlikte üretmeye başlayabilirsin.</p>
+              </div>
+              <div className="workspace-create-selected">
+                <div><span>SEÇİLEN YAZMA BİÇİMİ</span><strong>{newStoryWritingMode==='collaborative'?'Ortak hikâye':newStoryWritingMode==='parallel'?'Aynı tema, farklı hikâyeler':'Canlı kelime zinciri'}</strong></div>
+                <button type="button" className="text-button" onClick={() => setNewStoryModeChosen(false)}>← Türü değiştir</button>
+              </div>
+              <form className="workspace-create-form" onSubmit={createStory}>
+                <label className="workspace-create-field workspace-create-field-wide">Eserin adı
+                  <input required maxLength={120} value={newStoryTitle} onChange={e=>setNewStoryTitle(e.target.value)} placeholder="Eserine bir ad ver" aria-label="Yeni eser adı"/>
+                </label>
+                <label className="workspace-create-field">Kısa açıklama
+                  <textarea rows={3} maxLength={600} value={newStoryDescription} onChange={e=>setNewStoryDescription(e.target.value)} placeholder="Eserini kısaca tanıt (isteğe bağlı)" aria-label="Eser açıklaması"/>
+                </label>
+                <label className="workspace-create-field">Konu / ortak tema
+                  <textarea rows={3} maxLength={1200} value={newStoryTheme} onChange={e=>setNewStoryTheme(e.target.value)} placeholder="Yazarların etrafında buluşacağı konu veya dünya (isteğe bağlı)" aria-label="Eser konusu ve teması"/>
+                </label>
+                <label className="workspace-create-field workspace-create-field-limit">Toplam kelime sınırı
+                  <input type="number" min="0" max="1000000" step="100" value={newStoryTargetWords} onChange={e=>setNewStoryTargetWords(e.target.value)}/>
+                  <small>0 = sınırsız</small>
+                </label>
+                {newStoryWritingMode === 'word_chain' && <div className="word-chain-config workspace-create-chain">
+                  <div><span className="eyebrow">TUR AYARLARI</span><h3>Canlı kelime zinciri</h3><p>Yazar sırası, katılımcılar daveti kabul ettikten sonra eser ayarlarından düzenlenebilir.</p></div>
+                  <label>Tur başına kelime sınırı
+                    <input type="number" min="1" max="500" value={newStoryWordsPerTurn} onChange={e=>setNewStoryWordsPerTurn(e.target.value)}/>
+                    <small>Her yazarın bir turda yazabileceği en fazla kelime.</small>
+                  </label>
+                  <label>Tur süresi (saniye)
+                    <input type="number" min="30" max="3600" step="30" value={newStoryTurnDuration} onChange={e=>setNewStoryTurnDuration(e.target.value)}/>
+                    <small>30 saniye – 60 dakika.</small>
+                  </label>
+                  <label>Zorunlu ifade (isteğe bağlı)
+                    <input type="text" maxLength="120" value={newStoryRequiredPhrase} onChange={e=>setNewStoryRequiredPhrase(e.target.value)} placeholder="Her turda geçmesi gereken ifade"/>
+                  </label>
+                </div>}
+                <div className="workspace-create-actions">
+                  <button className="button" disabled={storyBusy || !newStoryTitle.trim() || !book?.id}>{storyBusy ? 'Oluşturuluyor…' : 'Eseri oluştur →'}</button>
+                  <button type="button" className="text-button" onClick={() => setNewStoryModeChosen(false)}>Vazgeç</button>
+                </div>
+              </form>
+            </div> : <div className="workspace-start-panel">
+              <div className="workspace-start-intro"><span className="eyebrow">YAZARLIK ATÖLYESİ · 01 / 02</span><h2>Nasıl bir hikâye yazmak istersin?</h2><p>Bir yazma biçimi seç. Her seçeneğin çalışma düzeni farklı; sana uygun olanı seçerek başlayabilirsin.</p></div>
               <div className="workspace-mode-cards">
                 <button type="button" className="workspace-mode-card" onClick={() => {setNewStoryWritingMode('collaborative');setNewStoryModeChosen(true);}}>
                   <span className="workspace-mode-card-top"><span>01</span><span>ORTAK ÜRETİM</span></span><span className="workspace-mode-icon">✍</span><strong>Ortak hikâye</strong><p>Herkes aynı hikâyeyi, aynı metin üzerinde birlikte yazar. Bölümler ortak bir eserde birleşir.</p><span className="workspace-mode-cta">Bu türle başla <b>→</b></span>
                 </button>
                 <button type="button" className="workspace-mode-card" onClick={() => {setNewStoryWritingMode('parallel');setNewStoryModeChosen(true);}}>
-                  <span className="workspace-mode-card-top"><span>02</span><span>AYRI SESLER</span></span><span className="workspace-mode-icon">◫</span><strong>Aynı tema, farklı hikâyeler</strong><p>Herkes aynı temadan kendi hikâyesini yazar. Katılımcılar aynı temadan yola çıkarak birbirinden bağımsız hikâyeler oluşturur.</p><span className="workspace-mode-cta">Bu türle başla <b>→</b></span>
+                  <span className="workspace-mode-card-top"><span>02</span><span>AYRI SESLER</span></span><span className="workspace-mode-icon">◫</span><strong>Aynı tema, farklı hikâyeler</strong><p>Herkes aynı temadan kendi hikâyesini yazar. Katılımcılar birbirinden bağımsız anlatılar oluşturur.</p><span className="workspace-mode-cta">Bu türle başla <b>→</b></span>
                 </button>
                 <button type="button" className="workspace-mode-card" onClick={() => {setNewStoryWritingMode('word_chain');setNewStoryModeChosen(true);}}>
                   <span className="workspace-mode-card-top"><span>03</span><span>SIRAYLA YAZIM</span></span><span className="workspace-mode-icon">↝</span><strong>Canlı kelime zinciri</strong><p>Yazarlar belirlenen sırayla, tur başına kelime sınırı ve süre içinde aynı hikâyeyi devam ettirir.</p><span className="workspace-mode-cta">Bu türle başla <b>→</b></span>
                 </button>
               </div>
-              {stories.length > 0 && <div className="workspace-existing-hint"><span>Mevcut eserlerin soldaki listede.</span><span>Bir eseri açmak için adına tıklaman yeterli.</span></div>}
+              <div className="workspace-existing-hint"><span>Mevcut eserlerin soldaki kütüphanede.</span><span>Bir eseri açmak için adına tıklaman yeterli.</span></div>
             </div>}
           </section>
         </section>

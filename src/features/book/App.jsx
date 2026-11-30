@@ -1080,7 +1080,7 @@ export default function App() {
       if (profileCoverFile) coverUrl = await uploadImage(profileCoverFile, 'cover');
       const links = Object.fromEntries(Object.entries(profileForm.social_links || {}).map(([key,value]) => [key, String(value || '').trim()]).filter(([,value]) => value));
       for (const value of Object.values(links)) {
-        const normalized = /^https?:\\/\\//i.test(value) ? value : 'https://' + value;
+        const normalized = (value.toLowerCase().startsWith('https://') || value.toLowerCase().startsWith('http://')) ? value : 'https://' + value;
         const parsed = new URL(normalized);
         if (!['http:','https:'].includes(parsed.protocol)) throw new Error('Sosyal medya bağlantıları geçerli bir web adresi olmalı.');
         links[Object.keys(links).find(k => links[k] === value)] = parsed.href;
@@ -1548,7 +1548,7 @@ export default function App() {
             <p>Katkı istatistikleri ve biyografi bilgileri yükleniyor.</p>
           </div> : <>
           <header className="profile-hero-card">
-            <div className="profile-cover-art" style={profile?.cover_url ? {backgroundImage: 'linear-gradient(180deg,rgba(28,22,18,.04),rgba(28,22,18,.32)),url("' + profile.cover_url + ')'} : undefined}>
+            <div className="profile-cover-art" style={profile?.cover_url ? {backgroundImage: 'linear-gradient(180deg,rgba(28,22,18,.04),rgba(28,22,18,.32)),url("' + profile.cover_url + '")'} : undefined}>
               {!profile?.cover_url && <span>HER YAZARIN BİR DÜNYASI VAR</span>}
             </div>
             <div className="profile-hero-top">
@@ -1570,8 +1570,8 @@ export default function App() {
                   <i aria-hidden="true"/>
                   <span><b>{profile?.following_count ?? 0}</b> takip</span>
                 </div>
-                {Object.entries(profile?.social_links || {}).filter(([,url]) => /^https?:\\/\\//i.test(url || '')).length > 0 && <div className="profile-social-links">
-                  {Object.entries(profile.social_links).filter(([,url]) => /^https?:\\/\\//i.test(url || '')).map(([key,url]) => <a key={key} href={url} target="_blank" rel="noopener noreferrer">{({instagram:'Instagram',x:'X',tiktok:'TikTok',youtube:'YouTube',website:'Web sitesi'})[key] || key} ↗</a>)}
+                {Object.entries(profile?.social_links || {}).filter(([,url]) => ((url || '').toLowerCase().startsWith('https://') || (url || '').toLowerCase().startsWith('http://'))).length > 0 && <div className="profile-social-links">
+                  {Object.entries(profile.social_links).filter(([,url]) => ((url || '').toLowerCase().startsWith('https://') || (url || '').toLowerCase().startsWith('http://'))).map(([key,url]) => <a key={key} href={url} target="_blank" rel="noopener noreferrer">{({instagram:'Instagram',x:'X',tiktok:'TikTok',youtube:'YouTube',website:'Web sitesi'})[key] || key} ↗</a>)}
                 </div>}
               </div>
               <div className="profile-hero-actions">

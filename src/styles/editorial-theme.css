@@ -1,0 +1,238 @@
+/* Quiet Luxury Literary — final visual layer.
+   Imported last so the editorial palette and component treatments win over legacy CSS. */
+
+:root {
+  --editorial-glass: rgba(250, 250, 239, .82);
+  --book-shadow: 0 28px 65px rgba(42, 31, 22, .20), 0 5px 14px rgba(42, 31, 22, .10);
+}
+
+:root[data-theme="dark"],
+html.dark {
+  --editorial-glass: rgba(18, 18, 26, .84);
+  --book-shadow: 0 28px 70px rgba(0, 0, 0, .42), 0 5px 16px rgba(0, 0, 0, .28);
+}
+
+html, body, #root {
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+}
+
+body {
+  font-family: var(--font-ui);
+}
+
+.topbar {
+  background: var(--editorial-glass) !important;
+  color: var(--text-primary) !important;
+  border-bottom: 1px solid var(--border-hairline) !important;
+  box-shadow: 0 5px 24px rgba(32, 27, 21, .045) !important;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+.topbar .brand,
+.topbar .brand b,
+.topbar .nav-link,
+.topbar .nav-signout,
+.topbar .nav-theme-toggle {
+  color: var(--text-primary);
+}
+
+.topbar .nav-link:hover,
+.topbar .nav-theme-toggle:hover,
+.topbar .nav-signout:hover {
+  color: var(--accent-terracotta);
+  background: var(--bg-elevated);
+}
+
+.hero h1,
+.home-welcome h1,
+.story-heading h2,
+.reader-front-cover h1 {
+  font-family: 'Cormorant Garamond', Georgia, serif !important;
+  font-weight: 600;
+  letter-spacing: -.025em;
+}
+
+.reader-page-prose,
+.reader-prose {
+  font-family: 'Crimson Pro', Georgia, serif !important;
+  font-size: 19.5px !important;
+  line-height: 1.85 !important;
+  color: var(--text-primary);
+}
+
+.reader-page-prose .reader-attributed-text,
+.reader-prose .reader-attributed-text {
+  font-family: inherit !important;
+  font-size: inherit !important;
+  line-height: inherit !important;
+}
+
+/* Chapter-opening drop cap in continuous reading mode. */
+.reader-prose > .reader-paragraph-group:first-child .reader-attributed-text::first-letter {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 3.4em;
+  line-height: .82;
+  float: left;
+  color: var(--accent-terracotta);
+  padding: .08em .12em 0 0;
+  font-weight: 600;
+}
+
+.button {
+  border-radius: 999px !important;
+  background: var(--accent-terracotta) !important;
+  border-color: var(--accent-terracotta) !important;
+  color: #fff !important;
+  font-family: var(--font-ui);
+  font-weight: 600;
+  box-shadow: 0 5px 14px rgba(192, 97, 58, .14);
+  transition: transform .2s ease, box-shadow .2s ease, background .2s ease;
+}
+
+.button:hover:not(:disabled) {
+  background: #A8512D !important;
+  border-color: #A8512D !important;
+  box-shadow: 0 8px 20px rgba(192, 97, 58, .22);
+  transform: translateY(-1px);
+}
+
+.button:disabled {
+  opacity: .52;
+  box-shadow: none;
+}
+
+.button.light {
+  background: var(--bg-elevated) !important;
+  border-color: var(--border-hairline) !important;
+  color: var(--text-primary) !important;
+  box-shadow: none;
+}
+
+.button.light:hover:not(:disabled) {
+  background: var(--bg-surface) !important;
+  border-color: var(--accent-terracotta) !important;
+  color: var(--accent-terracotta) !important;
+}
+
+.home-book-cover {
+  position: relative;
+  transform: perspective(1200px) rotateY(-7deg) rotateX(1deg);
+  transform-style: preserve-3d;
+  border-radius: 5px 13px 13px 5px;
+  box-shadow: var(--book-shadow), inset 8px 0 12px rgba(255,255,255,.12);
+  transition: transform .45s cubic-bezier(.2,.7,.2,1), box-shadow .45s ease;
+}
+
+.home-book-cover::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 5px auto 5px -9px;
+  width: 13px;
+  border-radius: 3px 0 0 3px;
+  background: linear-gradient(90deg, rgba(30,20,16,.52), rgba(255,255,255,.20), rgba(30,20,16,.12));
+  transform: translateZ(-8px);
+}
+
+.home-book-cover::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(105deg, rgba(255,255,255,.18), transparent 25%, transparent 72%, rgba(0,0,0,.12));
+}
+
+.home-book-cover:hover {
+  transform: perspective(1200px) rotateY(-2deg) rotateX(0) translateY(-5px);
+  box-shadow: 0 36px 78px rgba(42, 31, 22, .24), 0 8px 18px rgba(42, 31, 22, .12);
+}
+
+.reader-book {
+  perspective: 1900px;
+  perspective-origin: 50% 45%;
+}
+
+.reader-spread {
+  position: relative;
+  transform-style: preserve-3d;
+  perspective: 1800px;
+}
+
+.reader-page-sheet {
+  position: relative;
+  overflow: hidden;
+  background:
+    linear-gradient(90deg, rgba(60, 45, 30, .035), transparent 8%, transparent 92%, rgba(60, 45, 30, .045)),
+    var(--bg-surface) !important;
+  box-shadow: 0 15px 38px rgba(35, 28, 22, .10), inset 0 0 0 1px rgba(120, 100, 75, .08);
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+}
+
+.reader-page-sheet.page-left {
+  border-radius: 8px 2px 2px 8px;
+  box-shadow: -8px 12px 32px rgba(35, 28, 22, .09), inset -13px 0 17px -16px rgba(30, 24, 20, .55);
+}
+
+.reader-page-sheet.page-right {
+  border-radius: 2px 8px 8px 2px;
+  box-shadow: 8px 12px 32px rgba(35, 28, 22, .09), inset 13px 0 17px -16px rgba(30, 24, 20, .5);
+}
+
+.reader-spread::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  top: 1.5%;
+  bottom: 1.5%;
+  left: 50%;
+  width: 22px;
+  pointer-events: none;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, transparent, rgba(45, 34, 25, .12), rgba(255,255,255,.18), rgba(45, 34, 25, .08), transparent);
+  filter: blur(2px);
+}
+
+.page-flip-overlay {
+  transform-style: preserve-3d;
+  perspective: 1800px;
+  filter: drop-shadow(0 16px 18px rgba(25, 20, 17, .22));
+}
+
+.page-flip-front,
+.page-flip-back {
+  overflow: hidden;
+  backface-visibility: hidden;
+  transform-style: preserve-3d;
+  background:
+    linear-gradient(100deg, rgba(70, 52, 35, .10), transparent 18%, transparent 78%, rgba(70, 52, 35, .08)),
+    linear-gradient(90deg, #fffef9, var(--bg-surface) 48%, #f1eddf) !important;
+  color: var(--text-primary);
+  box-shadow: inset 0 0 0 1px rgba(100, 78, 52, .12), inset 12px 0 18px -16px rgba(35, 25, 18, .55);
+}
+
+.page-flip-back {
+  transform: rotateY(180deg);
+  background:
+    linear-gradient(90deg, rgba(70, 52, 35, .08), transparent 20%, transparent 82%, rgba(70, 52, 35, .10)),
+    linear-gradient(90deg, #f0ecdf, var(--bg-surface) 50%, #fffef9) !important;
+}
+
+:root[data-theme="dark"] .page-flip-front,
+:root[data-theme="dark"] .page-flip-back,
+html.dark .page-flip-front,
+html.dark .page-flip-back {
+  background:
+    linear-gradient(100deg, rgba(0,0,0,.22), transparent 22%, transparent 78%, rgba(0,0,0,.16)),
+    linear-gradient(90deg, #171720, var(--bg-surface) 50%, #20202b) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-book-cover,
+  .button {
+    transition: none !important;
+  }
+}

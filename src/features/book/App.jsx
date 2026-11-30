@@ -10,6 +10,7 @@ import '../../styles/gemini-editorial-dashboard.css';
 import '../../styles/stability-fixes.css';
 import '../../styles/workspace-layout.css';
 import '../../styles/tokens.css';
+import '../../styles/home-landing.css';
 import { findReaderAuthorBlock, findReaderParagraphOffset, getReaderParagraphCredits } from './reader-attribution.js';
 import { normalizeWriterPaste } from './writer-input.js';
 import { readWriterCanvasBlocks, validateWriterBlockOwnership, mergeProtectedBlocksForDraft } from './writer-blocks.js';

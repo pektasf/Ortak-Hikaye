@@ -1909,7 +1909,7 @@ export default function App() {
               }}>
                 <span className="story-nav-icon">✳</span><span><strong>{story.title}</strong><small>{story.owner_id === userId ? 'Senin hikâyen' : 'Katıldığın hikâye'}</small></span>
               </button>)}
-              {!stories.length && <p className="empty-small">Henüz hikâye yok. İlk hikâyeni oluştur.</p>}
+              {!stories.length && <p className="empty-small">Kütüphanen henüz boş. İlk eserini başlatmak için yukarıdaki düğmeyi kullan.</p>}
             </div>
             {activeStory && <div className="sidebar-invite">
               <button className="button light full" disabled={storyBusy} onClick={() => makeStoryInvite(activeStory.id)}>↗ Yazar davet et</button>

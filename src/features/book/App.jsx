@@ -20,6 +20,7 @@ import { findReaderAuthorBlock, findReaderParagraphOffset, getReaderParagraphCre
 import { normalizeWriterPaste } from './writer-input.js';
 import WordChainRoom from './WordChainRoom.jsx';
 import { readWriterCanvasBlocks, validateWriterBlockOwnership, mergeProtectedBlocksForDraft } from './writer-blocks.js';
+import { buildBookPrintHtml } from './book-pdf-export.js';
 
 function renderHighlightedText(content, blockId, highlights) {
   const text = String(content || '');
@@ -175,6 +176,7 @@ export default function App() {
   const [storyTitleBusy, setStoryTitleBusy] = useState(false);
   const [readerAuthors, setReaderAuthors] = useState([]);
   const [readerCoverOpen, setReaderCoverOpen] = useState(false);
+  const [pdfExportBusy, setPdfExportBusy] = useState(false);
   const [readerFocusMode, setReaderFocusMode] = useState(false);
   const [chapters, setChapters] = useState([]);
   const [activeChapterId, setActiveChapterId] = useState('');
@@ -1048,6 +1050,47 @@ export default function App() {
     setSelectedSentence(null);
     window.getSelection()?.removeAllRanges();
     setNotice('Cümlenin altı çizildi ve yazar profiline eklendi.');
+  }
+
+  async function downloadBookPdf() {
+    if (!activeStoryId || !activeStory) {
+      setNotice('PDF hazırlamak için önce bir hikâye seçmelisin.');
+      return;
+    }
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      setNotice('PDF penceresi açılamadı. Tarayıcıda açılır pencere izni vermelisin.');
+      return;
+    }
+    setPdfExportBusy(true);
+    printWindow.document.write('<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>Kitap hazırlanıyor</title></head><body style="font:16px Georgia;padding:40px">Kitap PDF için hazırlanıyor…</body></html>');
+    printWindow.document.close();
+    try {
+      const exportChapters = await Promise.all(readerChapters.map(async chapter => {
+        const results = await Promise.all([
+          supabase.from('chapter_blocks').select('id,content,author_id,updated_by,position').eq('chapter_id', chapter.id).order('position'),
+          supabase.from('chapter_sentence_highlights').select('id,block_id,author_id,sentence_text,start_offset,end_offset,created_at').eq('chapter_id', chapter.id).order('created_at'),
+          supabase.rpc('get_story_author_names', { p_chapter_id: chapter.id })
+        ]);
+        const blocksResult = results[0], highlightsResult = results[1], namesResult = results[2];
+        if (blocksResult.error) throw new Error('Paragraflar alınamadı: ' + blocksResult.error.message);
+        if (highlightsResult.error) throw new Error('Altı çizili cümleler alınamadı: ' + highlightsResult.error.message);
+        if (namesResult.error) throw new Error('Yazar bilgileri alınamadı: ' + namesResult.error.message);
+        const names = Object.fromEntries((namesResult.data || []).map(item => [item.user_id, item.display_name || 'Yazar']));
+        return { ...chapter, blocks: (blocksResult.data || []).map(block => ({ ...block, author_name: names[block.author_id] || null })), highlights: highlightsResult.data || [] };
+      }));
+      const html = buildBookPrintHtml({ book, story: activeStory, chapters: exportChapters, authors: readerAuthors });
+      printWindow.document.open();
+      printWindow.document.write(html);
+      printWindow.document.close();
+      window.setTimeout(() => { printWindow.focus(); printWindow.print(); }, 600);
+      setNotice('Kitap hazır. Yazdırma penceresinde “PDF olarak kaydet” seçeneğini kullan.');
+    } catch (error) {
+      printWindow.close();
+      setNotice('PDF hazırlanamadı: ' + (error?.message || 'Bilinmeyen hata'));
+    } finally {
+      setPdfExportBusy(false);
+    }
   }
 
   async function addReaderSentenceHighlight() {
@@ -2159,7 +2202,7 @@ export default function App() {
             {!filteredAuthors.length && <div className="chapter-empty"><span>✦</span><h2>{discoverFilter === 'following' ? 'Henüz takip ettiğin bir yazar yok.' : 'Henüz eşleşen yazar yok.'}</h2><p>{discoverFilter === 'following' ? 'Tüm yazarlar sekmesinden kalemini beğendiğin kişileri takip edebilirsin.' : 'Başka bir isimle ara veya topluluğa yeni yazarlar davet et.'}</p></div>}
           </section>;
         })() : view === 'word-game' ? <WordChainRoom userId={userId} initialInviteCode={wordGameInviteCode || window.localStorage.getItem('ortak_roman_word_game_invite') || ''} onInviteConsumed={consumeWordGameInvite} onBack={() => setView('home')} /> : view === 'reader' ? <section className={'reader-page' + (readerFocusMode ? ' reader-focus-mode' : '')}>
-          <div className="reader-topline"><button className="text-button" onClick={() => setView('workspace')}>← Çalışma alanı</button><span className="eyebrow">ORTAK ROMAN · KİTAP OKUYUCU</span><button className="text-button" onClick={() => setView('home')}>Kitaplığıma dön</button></div>
+          <div className="reader-topline"><button className="text-button" onClick={() => setView('workspace')}>← Çalışma alanı</button><span className="eyebrow">ORTAK ROMAN · KİTAP OKUYUCU</span><div className="reader-topline-actions"><button type="button" className="text-button reader-pdf-download" onClick={downloadBookPdf} disabled={pdfExportBusy || !readerChapters.length}>{pdfExportBusy ? 'PDF hazırlanıyor…' : '↓ PDF indir'}</button><button className="text-button" onClick={() => setView('home')}>Kitaplığıma dön</button></div></div>
           {readerCoverOpen && <div className="reader-toolbar">
             {stories.length > 1 && <label className="reader-select-field"><span>ESER</span><select value={activeStoryId} onChange={e=>{setActiveStoryId(e.target.value);setReadingIndex(0);setReaderPageIndex(0);}}>{stories.map(story=><option key={story.id} value={story.id}>{story.title}</option>)}</select></label>}
             <label className="reader-select-field"><span>BÖLÜM</span><select value={readerChapter?.id || ''} onChange={e=>{const index=readerChapters.findIndex(item=>item.id===e.target.value);setReadingIndex(Math.max(0,index));setReaderPageIndex(0);}}>{readerChapters.map((chapter,index)=><option key={chapter.id} value={chapter.id}>{String(index+1).padStart(2,'0')} · {chapter.title}{chapter.status==='published'?'':' · Çalışma nüshası'}</option>)}</select></label>

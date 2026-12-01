@@ -38,6 +38,8 @@ export default function WordChainRoom({ userId, onBack, onOpenHangman = () => {}
   const [inviteSearchBusy, setInviteSearchBusy] = useState(false);
   const [invitingAuthorId, setInvitingAuthorId] = useState('');
   const [copiedShare, setCopiedShare] = useState(false);
+  const [selectedGame, setSelectedGame] = useState('');
+  const [showCreateForm, setShowCreateForm] = useState(false);
 
   const room = roomState?.room || null;
   const players = roomState?.players || [];
@@ -310,15 +312,49 @@ export default function WordChainRoom({ userId, onBack, onOpenHangman = () => {}
     <section className="word-room-page">
       <div className="word-room-heading">
         <button type="button" className="text-button" onClick={onBack}>← Geri dön</button>
-        <span className="eyebrow">CANLI OYUN MODU</span>
+        <span className="eyebrow">ORTAK ROMAN · OYUN KÜTÜPHANESİ</span>
         <h1>Canlı Oyunlar</h1>
-        <p>Kelime zinciri, hikâye zinciri veya Adam Asmaca oynayın.</p>
-        <button type="button" className="button light hangman-launch" onClick={onOpenHangman}>Adam Asmaca oyna <span aria-hidden="true">↗</span></button>
+        <p>Bir oyun seç, kurallarını keşfet ve diğer yazarlarla aynı masada buluş.</p>
       </div>
 
+      {!selectedGame ? <section className="live-game-catalog" aria-label="Oyun türleri">
+        <div className="live-game-catalog-intro"><span className="eyebrow">OYUNLAR</span><h2>Bugün hangi oyunu oynayalım?</h2><p>Her oyun kendi kuralları ve temposuyla seni bekliyor.</p></div>
+        <div className="live-game-catalog-grid">
+          <button type="button" className="live-game-card live-game-card-word" onClick={() => setSelectedGame('word_chain')}>
+            <span className="live-game-card-index">01 · KELİME OYUNU</span><span className="live-game-card-art" aria-hidden="true">A<span>→</span>Z</span>
+            <strong>Kelime Zinciri</strong><p>Son harften yeni kelimeler üret. Sıranı kullan, puanları topla ve zinciri uzat.</p><span className="live-game-card-meta">2–50 oyuncu · Süreli veya süresiz</span><span className="live-game-card-action">Oyunu keşfet <b>→</b></span>
+          </button>
+          <button type="button" className="live-game-card live-game-card-story" onClick={() => setSelectedGame('story_chain')}>
+            <span className="live-game-card-index">02 · YARATICI OYUN</span><span className="live-game-card-art" aria-hidden="true">“ ”</span>
+            <strong>Hikâye Zinciri</strong><p>Dört yazar, tek konu ve sırayla eklenen bölümler. Ortak bir hikâyenin sonunu birlikte yazın.</p><span className="live-game-card-meta">4 oyuncu · Süreli turlar</span><span className="live-game-card-action">Oyunu keşfet <b>→</b></span>
+          </button>
+          <button type="button" className="live-game-card live-game-card-hangman" onClick={() => setSelectedGame('hangman')}>
+            <span className="live-game-card-index">03 · TAHMİN OYUNU</span><span className="live-game-card-art" aria-hidden="true">_ _ _ _</span>
+            <strong>Adam Asmaca</strong><p>Gizli kelimeyi harf harf çöz. Doğru tahminler, hız bonusları ve çok turlu rekabet.</p><span className="live-game-card-meta">Çok oyunculu · Skor tablosu</span><span className="live-game-card-action">Oyunu keşfet <b>→</b></span>
+          </button>
+        </div>
+      </section> : <section className="live-game-detail" aria-live="polite">
+        <button type="button" className="text-button" onClick={() => { setSelectedGame(''); setShowCreateForm(false); }}>← Tüm oyunlara dön</button>
+        <span className="eyebrow">{selectedGame === 'hangman' ? 'TAHMİN VE REKABET' : selectedGame === 'story_chain' ? 'BİRLİKTE ANLAT' : 'KELİME DAĞARCIĞINI KONUŞTUR'}</span>
+        <h2>{selectedGame === 'hangman' ? 'Adam Asmaca' : selectedGame === 'story_chain' ? 'Hikâye Zinciri' : 'Kelime Zinciri'}</h2>
+        <p>{selectedGame === 'hangman' ? 'Sistemin gizlice seçtiği kelimeyi diğer oyuncularla birlikte bul. Her doğru harf puan kazandırır; kelimeyi ilk çözen oyuncu ek puan ve hız bonusu alır. Maç sonunda skor tablosu ve bulunan kelimelerin geçmişi gösterilir.' : selectedGame === 'story_chain' ? 'Dört yazar aynı başlangıç konusundan yola çıkar. Her oyuncu sırası geldiğinde hikâyeye yeni bir bölüm ekler. Süre dolduğunda ortaya çıkan ortak anlatıyı ve katkıları birlikte görün.' : 'Başlangıç kelimesinin son harfiyle yeni kelimeler üret. TDK sözlük kontrolü, isteğe bağlı tekrar yasağı, tur süresi ve puan ayarlarıyla kendi odanı kur.'}</p>
+        <div className="live-game-detail-facts">
+          {(selectedGame === 'hangman' ? ['Sistem tarafından seçilen gizli kelimeler','3, 5 veya 10 turluk maçlar','Doğru harf + kelime + hız puanı','Canlı skor tablosu ve tur geçmişi'] : selectedGame === 'story_chain' ? ['Tam 4 oyuncu','Ortak konu ve sırayla yazım','Oyuncu başına süre','Katkı ve oyun geçmişi'] : ['2–50 oyuncu','TDK sözlük doğrulaması','Tur ve toplam oyun süresi','Puan ve tekrar kuralları']) .map(item => <span key={item}>✦ {item}</span>)}
+        </div>
+        {!showCreateForm && <button type="button" className="button live-game-detail-cta" onClick={() => {
+          if (selectedGame === 'hangman') { onOpenHangman(); return; }
+          setGameMode(selectedGame);
+          setTitle(selectedGame === 'story_chain' ? 'Hikâye Zinciri' : 'Canlı Kelime Zinciri');
+          if (selectedGame === 'story_chain') { setPlayerLimit(STORY_PLAYERS); setTurnDuration('60'); setGameDuration('600'); setUnlimitedTurn(false); }
+          setShowCreateForm(true);
+        }}>{selectedGame === 'hangman' ? 'Adam Asmaca odalarına geç' : 'Oda kurmaya başla'} <span aria-hidden="true">→</span></button>}
+        {showCreateForm && <div className="live-game-setup-heading"><strong>Yeni {selectedGame === 'story_chain' ? 'Hikâye Zinciri' : 'Kelime Zinciri'} odası</strong><span>Oyun ayarlarını belirle ve davet kodunu paylaş.</span></div>}
+      </section>}
+
       {pendingInvites.length > 0 && <section className="word-room-lobby-section"><div className="word-room-section-title"><h2>Bekleyen oyun davetleri</h2><span>{pendingInvites.length} davet</span></div>{pendingInvites.map(invite => <article className="word-room-lobby-item" key={invite.invite_id}><div><strong>{invite.title}</strong><small>{invite.inviter_name} seni {invite.game_mode === "story_chain" ? "Hikâye Zinciri" : "Kelime Zinciri"} oyununa çağırıyor · {invite.invite_code}</small></div><button type="button" className="button light" disabled={busy} onClick={() => respondInvite(invite,false)}>Reddet</button><button type="button" className="button" disabled={busy} onClick={() => respondInvite(invite,true)}>Katıl</button></article>)}</section>}
+      {showCreateForm && <div className="live-game-setup-back"><button type="button" className="text-button" onClick={() => setShowCreateForm(false)}>← Oyun bilgilerine dön</button></div>}
       <div className="word-room-lobby-grid">
-        <form className="word-room-card word-room-create" onSubmit={createRoom}>
+        {showCreateForm && <form className="word-room-card word-room-create" onSubmit={createRoom}>
           <div className="word-room-card-heading">
             <span className="eyebrow">YENİ ODA</span>
             <h2>Oyunun kurallarını belirle.</h2>
@@ -388,7 +424,7 @@ export default function WordChainRoom({ userId, onBack, onOpenHangman = () => {}
             </>
           )}
           <button className="button" disabled={busy}>{busy ? 'Oluşturuluyor…' : validating ? 'Sözlükte doğrulanıyor…' : gameMode === 'story_chain' ? 'Hikâye odasını oluştur' : 'Kelime zinciri odasını oluştur'}</button>
-        </form>
+        </form>}
 
         <form className="word-room-card word-room-join" onSubmit={joinRoom}>
           <span className="word-room-join-icon" aria-hidden="true">↗</span>

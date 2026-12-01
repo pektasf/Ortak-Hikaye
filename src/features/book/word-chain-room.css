@@ -193,3 +193,39 @@
 
 .hangman-launch{display:inline-flex;align-items:center;gap:10px;margin-top:16px;min-height:44px}
 .hangman-launch span{font-size:1.1rem}
+
+
+/* Unified live-games library — shares the app's paper, ink and copper palette. */
+.live-game-catalog{margin:28px 0 34px}
+.live-game-catalog-intro{margin-bottom:20px}
+.live-game-catalog-intro .eyebrow,.live-game-detail>.eyebrow{color:var(--accent,#9c7048);font-weight:700;letter-spacing:.14em}
+.live-game-catalog-intro h2,.live-game-detail h2{margin:7px 0 6px;font:500 clamp(1.8rem,3vw,2.5rem)/1.2 Georgia,serif;letter-spacing:-.025em}
+.live-game-catalog-intro p,.live-game-detail>p{margin:0;color:var(--muted,#777);line-height:1.7;max-width:680px}
+.live-game-catalog-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.live-game-card{display:flex;flex-direction:column;align-items:flex-start;min-width:0;min-height:310px;padding:22px;border:1px solid var(--line,#e5e0d6);border-radius:17px;background:var(--panel,#fff);color:var(--ink,#24231f);text-align:left;cursor:pointer;box-shadow:0 10px 30px #29251a08;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+.live-game-card:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--accent,#9c7048) 55%,var(--line,#e5e0d6));box-shadow:0 16px 36px #29251a12}
+.live-game-card:focus-visible{outline:2px solid var(--accent,#9c7048);outline-offset:3px}
+.live-game-card-index{color:var(--accent,#9c7048);font-size:.68rem;font-weight:800;letter-spacing:.13em}
+.live-game-card-art{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:106px;margin:18px 0;padding:16px;border:1px solid var(--line,#e5e0d6);border-radius:13px;background:var(--surface,#f7f5ef);color:var(--ink,#24231f);font:600 2.2rem/1 Georgia,serif;letter-spacing:.08em}
+.live-game-card-art span{color:var(--accent,#9c7048);font-size:1.5rem}
+.live-game-card-story .live-game-card-art{font-size:4.2rem;font-style:italic}
+.live-game-card-hangman .live-game-card-art{font-size:1.7rem;letter-spacing:.2em;color:var(--accent,#9c7048)}
+.live-game-card>strong{font:600 1.35rem/1.25 Georgia,serif}
+.live-game-card>p{margin:8px 0 14px;color:var(--muted,#777);font-size:.88rem;line-height:1.65}
+.live-game-card-meta{margin-top:auto;color:var(--muted,#888);font-size:.75rem}
+.live-game-card-action{display:flex;justify-content:space-between;align-items:center;width:100%;margin-top:17px;padding-top:13px;border-top:1px solid var(--line,#e5e0d6);color:var(--accent,#8a6849);font-size:.85rem;font-weight:700}
+.live-game-card-action b{font-size:1.1rem}
+.live-game-detail{margin:28px 0;padding:clamp(22px,4vw,36px);border:1px solid var(--line,#e5e0d6);border-radius:18px;background:var(--panel,#fff);box-shadow:0 12px 34px #29251a08}
+.live-game-detail>.text-button{display:block;margin-bottom:25px}
+.live-game-detail>.eyebrow{display:block;margin-bottom:8px}
+.live-game-detail>p{max-width:760px;font-size:1rem}
+.live-game-detail-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px 20px;margin:22px 0 26px;padding:18px;border-radius:12px;background:var(--surface,#f7f5ef)}
+.live-game-detail-facts span{color:var(--muted,#666);font-size:.86rem;line-height:1.5}
+.live-game-detail-cta{display:inline-flex;align-items:center;gap:12px;min-height:48px}
+.live-game-setup-back{margin:8px 0 14px}
+.live-game-setup-heading{display:grid;gap:5px;margin:0 0 18px;padding:16px 18px;border:1px solid var(--line,#e5e0d6);border-radius:12px;background:var(--surface,#f7f5ef)}
+.live-game-setup-heading strong{font:600 1.15rem Georgia,serif}
+.live-game-setup-heading span{color:var(--muted,#777);font-size:.85rem}
+@media(max-width:900px){.live-game-catalog-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.live-game-catalog-grid{grid-template-columns:minmax(0,1fr)}.live-game-card{min-height:270px;padding:19px}.live-game-card-art{height:88px;margin:14px 0}.live-game-detail{padding:20px 17px}.live-game-detail-facts{grid-template-columns:1fr;gap:10px;padding:15px}}
+@media(prefers-reduced-motion:reduce){.live-game-card{transition:none}}

@@ -276,7 +276,7 @@ begin
   v_slot:=v_room.current_slot+1;
   v_points:=v_room.points_per_word;
   insert into public.word_chain_room_entries(room_id,slot_number,player_id,player_word_number,word,points,submitted_at,turn_number,word_index_in_turn)
-  values(p_room_id,v_slot,auth.uid(),v_word,v_word,v_points,now(),v_turn_number,v_word_index);
+  values(p_room_id,v_slot,auth.uid(),v_word_index,v_word,v_points,now(),v_turn_number,v_word_index);
   update public.word_chain_room_players set score=score+v_points where room_id=p_room_id and user_id=auth.uid() and is_active=true;
   update public.word_chain_rooms set current_slot=v_slot,updated_at=now() where id=p_room_id;
   return jsonb_build_object('accepted',true,'points',v_points,'slot',v_slot,'word_index_in_turn',v_word_index,'max_words_per_turn',3);

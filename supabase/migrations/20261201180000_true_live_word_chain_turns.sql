@@ -103,7 +103,11 @@ begin
   if char_length(coalesce(p_rules,''))>1000 then raise exception 'Kurallar en fazla 1000 karakter olabilir.'; end if;
 
   v_seed:=btrim(coalesce(p_chain_seed_word,''));
-  if v_seed='' or char_length(v_seed)>40 or v_seed !~ '^[[:alpha:]]+
+  if v_seed='' or char_length(v_seed)>40 or v_seed !~ '^[[:alpha:]]+$' then
+    raise exception 'Başlangıç kelimesi yalnızca harflerden oluşan, 1–40 karakterlik tek kelime olmalı.';
+  end if;
+
+  loop
     v_code:=upper(substr(encode(gen_random_bytes(8),'hex'),1,6));
     exit when not exists(select 1 from public.word_chain_rooms where invite_code=v_code);
   end loop;

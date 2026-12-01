@@ -498,7 +498,7 @@ export default function App() {
     const setup = params.get('setup');
     const wordGameInvite = params.get('word_invite');
     if (storyInvite) window.localStorage.setItem('ortak_roman_story_invite', storyInvite);
-    if (wordGameInvite) { window.localStorage.setItem('ortak_roman_word_game_invite', wordGameInvite.toUpperCase()); setWordGameInviteCode(wordGameInvite.toUpperCase()); setView('word-game'); }
+    if (wordGameInvite) { window.localStorage.removeItem('ortak_roman_word_game_room'); window.localStorage.setItem('ortak_roman_word_game_invite', wordGameInvite.toUpperCase()); setWordGameInviteCode(wordGameInvite.toUpperCase()); setView('word-game'); }
     else if (window.localStorage.getItem('ortak_roman_word_game_room')) setView('word-game');
     if (setup === '1') window.localStorage.setItem('ortak_roman_bootstrap', '1');
     if (storyInvite || setup || wordGameInvite) window.history.replaceState({}, '', window.location.pathname);
@@ -1860,9 +1860,11 @@ export default function App() {
         <section className="panel login-panel">
           <div className="login-panel-mark">✦</div><span className="eyebrow">DAVETLİ YAZARLAR İÇİN</span>
           <h2>Hikâyeye katıl.</h2>
-          <p>{window.localStorage.getItem('ortak_roman_story_invite')
-            ? 'Davetini e-posta hesabına bağla. Böylece aynı hesapla farklı cihazlardan da hikâyene erişebilirsin.'
-            : 'E-posta adresinle güvenli giriş bağlantısı al. Her cihazda aynı hesabını kullan.'}</p>
+          <p>{window.localStorage.getItem('ortak_roman_word_game_invite')
+            ? 'Bir canlı oyun daveti aldın. E-posta hesabınla giriş yap; davet seni doğrudan oyun odasına götürecek.'
+            : window.localStorage.getItem('ortak_roman_story_invite')
+              ? 'Davetini e-posta hesabına bağla. Böylece aynı hesapla farklı cihazlardan da hikâyene erişebilirsin.'
+              : 'E-posta adresinle güvenli giriş bağlantısı al. Her cihazda aynı hesabını kullan.'}</p>
           <form onSubmit={signIn} className="login-form">
             {window.localStorage.getItem('ortak_roman_story_invite') && <>
               <label htmlFor="login-name">YAZAR ADIN (İSTEĞE BAĞLI)</label>

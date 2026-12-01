@@ -96,3 +96,28 @@
   .word-room-submit>div{display:grid;grid-template-columns:1fr}
   .word-room-submit>div .button{width:100%}
 }
+
+
+/* Four-player collaborative story-chain mode */
+.word-room-mode-picker{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}
+.word-room-mode-picker button{display:grid;gap:8px;text-align:left;padding:18px;border:1px solid var(--line,#e5e0d6);border-radius:14px;background:var(--surface,#faf9f6);color:inherit;cursor:pointer}
+.word-room-mode-picker button.is-selected{border-color:var(--accent,#9c7048);box-shadow:inset 0 0 0 1px var(--accent,#9c7048);background:var(--panel,#fff)}
+.word-room-mode-picker strong{font:600 1.12rem Georgia,serif}
+.word-room-mode-picker span,.word-room-story-guidance{color:var(--muted,#777);font-size:.85rem;line-height:1.55}
+.word-room-story-guidance{padding:14px 16px;border-radius:12px;background:var(--surface,#f7f5ef)}
+.word-room-story-topic{padding:24px;margin-bottom:16px;border:1px solid var(--line,#e5e0d6);border-radius:16px;background:var(--surface,#f7f5ef)}
+.word-room-story-topic>span{display:block;color:var(--muted,#777);font-size:.72rem;letter-spacing:.12em}
+.word-room-story-topic p{font:500 1.2rem/1.7 Georgia,serif;margin:12px 0}
+.word-room-story-topic small{color:var(--muted,#777);line-height:1.5}
+.word-room-story-submit textarea{width:100%;resize:vertical;min-height:180px;padding:15px;border:1px solid var(--line,#ddd5c8);border-radius:12px;background:var(--surface,#fff);color:inherit;font:1rem/1.7 Georgia,serif}
+.word-room-story-submit .word-room-submit{border:0}
+.word-room-story-submit .word-room-submit .button{width:100%}
+.word-room-story-wait{padding:18px;border-radius:12px;background:var(--surface,#f7f5ef);color:var(--muted,#777)}
+.word-room-story-pages{display:grid;gap:0}
+.word-room-story-entry{padding:22px 8px;border-bottom:1px solid var(--line,#e5e0d6)}
+.word-room-story-entry:first-child{padding-top:14px}
+.word-room-story-entry-meta{display:flex;align-items:center;gap:12px;color:var(--muted,#888);font-size:.78rem}
+.word-room-story-entry-meta strong{color:var(--ink,#24231f);font-size:.88rem}
+.word-room-story-entry-meta time{margin-left:auto;font-variant-numeric:tabular-nums}
+.word-room-story-entry>p{margin:12px 0 0;font:1.05rem/1.85 Georgia,serif;white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:600px){.word-room-mode-picker{grid-template-columns:1fr}.word-room-story-topic{padding:18px}.word-room-story-entry{padding:18px 2px}}

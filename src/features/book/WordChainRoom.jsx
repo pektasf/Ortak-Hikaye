@@ -324,7 +324,7 @@ export default function WordChainRoom({ userId, onBack }) {
           <div className={'word-room-clock ' + (isMyTurn ? 'is-my-turn' : '')}>
             <span>{room.status === 'running' ? 'AKTİF OYUNCU' : 'OYUN DURUMU'}</span>
             <strong>{room.status === 'running' ? (remainingMs == null ? '∞' : (remainingMs / 1000).toFixed(1)) : room.status === 'paused' ? 'DURAKLATILDI' : room.status === 'finished' ? 'BİTTİ' : '—'}</strong>
-            <small>{room.status === 'running' ? (isMyTurn ? 'Şimdi senin sıran · istediğin kadar kelime yaz' : (activePlayer?.display_name || 'Sıradaki oyuncu') + ' oynuyor') : room.status === 'waiting' ? 'Oyuncular tamamlandığında moderatör başlatabilir' : statusLabel}</small>
+            <small>{room.status === 'running' ? (isMyTurn ? (isStoryMode ? 'Şimdi senin yazma sıran' : 'Şimdi senin sıran · istediğin kadar kelime yaz') : (activePlayer?.display_name || 'Sıradaki oyuncu') + (isStoryMode ? ' yazıyor' : ' oynuyor')) : room.status === 'waiting' ? 'Oyuncular tamamlandığında moderatör başlatabilir' : statusLabel}</small>
           </div>
 
           {room.status === 'running' && (
@@ -335,7 +335,7 @@ export default function WordChainRoom({ userId, onBack }) {
                   <form className="word-room-submit" onSubmit={submitStory}>
                     <label htmlFor="word-room-story-text">Hikâyeye ekleyeceğin bölüm</label>
                     <textarea id="word-room-story-text" rows="8" maxLength="2000" value={storyText} onChange={e => setStoryText(e.target.value)} disabled={busy} placeholder="Önceki bölümün devamını yaz… Karakterleri, olayları ve konuyu tutarlı biçimde ilerlet." />
-                    <small>{storyText.trim() ? storyText.trim().split(/\s+/).length : 0} / 250 kelime · En az 8 kelime yazmalısın. Katkıyı gönderdiğinde sıran sonraki yazara geçer.</small>
+                    <small>{storyText.trim() ? storyText.trim().split(/\s+/).length : 0} / 250 kelime · En az 8 kelime ve 40 karakter yazmalısın. Katkıyı gönderdiğinde sıran sonraki yazara geçer.</small>
                     <button className="button" disabled={busy || storyText.trim().split(/\s+/).filter(Boolean).length < 8}>{busy ? 'Gönderiliyor…' : 'Katkıyı gönder ve sırayı geçir'}</button>
                   </form>
                 ) : <p className="word-room-story-wait">Hikâyenin önceki bölümlerini okuyabilir, sıra sana geldiğinde devam edebilirsin.</p>}

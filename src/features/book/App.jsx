@@ -1633,10 +1633,30 @@ export default function App() {
 
   async function openChapter(chapter) {
     if (editorDirty && !window.confirm('Kaydedilmemiş değişikliklerin var. Bölüm değiştirmek istiyor musun?')) return;
-    setWritingLock(null); setLoadingChapterContent(false);
-    setEditorBlocks([]); setEditorContent('');
-    setEditorTitle(chapter.title || ''); setEditorStatus(chapter.status || 'draft');
-    setActiveChapterId(chapter.id); setEditorDirty(false); setShowRevisions(false); setFocusMode(false);
+
+    // A chapter click opens its saved reading preview. Do not enter focus mode
+    // or acquire the exclusive writing lock until the user chooses to write.
+    setWritingLock(null);
+    setLoadingChapterContent(false);
+    setEditorBlocks([]);
+    setEditorContent('');
+    setEditorTitle(chapter.title || '');
+    setEditorStatus(chapter.status || 'draft');
+    setActiveChapterId(chapter.id);
+    setEditorDirty(false);
+    setShowRevisions(false);
+    setFocusMode(false);
+
+    const loadedBlocks = await loadChapterBlocks(chapter.id);
+    // A late response for a previously selected chapter must not replace the
+    // currently selected chapter's preview.
+    if (activeChapterId && activeChapterId !== chapter.id) return;
+    if (!loadedBlocks.length && String(chapter.content || '').trim()) {
+      const fallback = chapter.content.split(/\\n\\s*\\n/).filter(text => text.trim())
+        .map(content => ({ id: null, content, author_id: null, updated_by: null }));
+      setEditorBlocks(fallback);
+      setEditorContent(fallback.map(block => block.content).join('\\n\\n'));
+    }
   }
 
   async function deleteChapter() {

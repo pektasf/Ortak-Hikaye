@@ -67,6 +67,21 @@ Deno.serve(async (req: Request) => {
       });
     } finally { clearTimeout(timeout); }
 
+    if (response.status === 404) {
+      const negativeCache = {
+        normalized_word: normalized,
+        is_valid: false,
+        provider: "TDK Güncel Türkçe Sözlük",
+        checked_at: new Date().toISOString(),
+        expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+      };
+      await fetch(`${supabaseUrl}/rest/v1/word_chain_dictionary_cache?on_conflict=normalized_word`, {
+        method: "POST",
+        headers: { ...restHeaders, Prefer: "resolution=merge-duplicates,return=minimal" },
+        body: JSON.stringify(negativeCache),
+      });
+      return json({ valid: false, cached: false, provider: "TDK Güncel Türkçe Sözlük" });
+    }
     if (!response.ok) {
       return json({ valid: null, retryable: true, error: "Türk Dil Kurumu sözlüğüne şu anda ulaşılamıyor." }, 503);
     }

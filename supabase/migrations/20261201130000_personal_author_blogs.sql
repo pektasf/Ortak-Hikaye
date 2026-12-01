@@ -67,13 +67,14 @@ create policy "Authors can create articles in their own blog"
   );
 create policy "Authors can update their own articles"
   on public.author_blog_posts for update to authenticated
-  using ((select auth.uid()) = author_id)
+  using ((select auth.uid()) = author_id and not private.is_user_restricted((select auth.uid())))
   with check (
     (select auth.uid()) = author_id
     and exists (
       select 1 from public.author_blogs b
       where b.id = blog_id and b.author_id = (select auth.uid())
     )
+    and not private.is_user_restricted((select auth.uid()))
   );
 create policy "Authors can delete their own articles"
   on public.author_blog_posts for delete to authenticated

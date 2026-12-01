@@ -129,7 +129,7 @@ export default function HangmanRoom({ userId, onBack, initialInviteCode = '', on
         if (!error && data?.expired) {
           setNotice('Süre doldu. Sıra sonraki oyuncuya geçti.');
           await refresh(roomId);
-        } else if (!error) {
+        } else {
           expiryRequestRef.current = '';
         }
       }

@@ -2528,8 +2528,8 @@ export default function App() {
                 <button type="button" className="workspace-mode-card" onClick={() => {setNewStoryWritingMode('parallel');setNewStoryModeChosen(true);}}>
                   <span className="workspace-mode-card-top"><span>02</span><span>AYRI SESLER</span></span><span className="workspace-mode-icon">◫</span><strong>Aynı tema, farklı hikâyeler</strong><p>Herkes aynı temadan kendi hikâyesini yazar. Katılımcılar birbirinden bağımsız anlatılar oluşturur.</p><span className="workspace-mode-cta">Bu türle başla <b>→</b></span>
                 </button>
-                <button type="button" className="workspace-mode-card" onClick={() => {setNewStoryWritingMode('word_chain');setNewStoryModeChosen(true);}}>
-                  <span className="workspace-mode-card-top"><span>03</span><span>SIRAYLA YAZIM</span></span><span className="workspace-mode-icon">↝</span><strong>Canlı kelime zinciri</strong><p>Yazarlar belirlenen sırayla, tur başına kelime sınırı ve süre içinde aynı hikâyeyi devam ettirir.</p><span className="workspace-mode-cta">Bu türle başla <b>→</b></span>
+                <button type="button" className="workspace-mode-card" onClick={() => setView('word-game')}>
+                  <span className="workspace-mode-card-top"><span>03</span><span>SIRAYLA YAZIM</span></span><span className="workspace-mode-icon">↝</span><strong>Canlı kelime oyunu</strong><p>Hikâyeden bağımsız bir oyun odası kur. Oyuncu sayısını, süreyi ve kuralları belirle; herkes aynı canlı oyun ekranında sırayla kelime girsin.</p><span className="workspace-mode-cta">Oyun odası kur <b>→</b></span>
                 </button>
               </div>
               <div className="workspace-existing-hint"><span>Mevcut eserlerin soldaki kütüphanede.</span><span>Bir eseri açmak için adına tıklaman yeterli.</span></div>

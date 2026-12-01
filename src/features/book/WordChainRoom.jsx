@@ -339,7 +339,7 @@ export default function WordChainRoom({ userId, onBack }) {
                     <button className="button" disabled={busy || storyText.trim().split(/\s+/).filter(Boolean).length < 8}>{busy ? 'Gönderiliyor…' : 'Katkıyı gönder ve sırayı geçir'}</button>
                   </form>
                 ) : <p className="word-room-story-wait">Hikâyenin önceki bölümlerini okuyabilir, sıra sana geldiğinde devam edebilirsin.</p>}
-                {isMyTurn && <button type="button" className="button light word-room-end-turn" disabled={busy} onClick={finishTurn}>Bu turu pas geç</button>}
+                {(isMyTurn || isModerator) && <button type="button" className="button light word-room-end-turn" disabled={busy} onClick={finishTurn}>{isStoryMode ? (isModerator && !isMyTurn ? 'Aktif oyuncunun turunu geç' : 'Bu turu pas geç') : 'Turumu bitir ve sırayı geçir'}</button>}
               </div>
             ) : (
               <div className="word-room-submit-panel">

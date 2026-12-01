@@ -1956,7 +1956,8 @@ export default function App() {
           reason={adminReason}
           setReason={setAdminReason}
           onRefresh={loadAdminData}
-  : view === 'profile' ? <ProfilePage {...{
+          onAction={runAdminAction}
+        /> : view === 'profile' ? <ProfilePage {...{
   setView,
   profile,
   profileBusy,
@@ -1997,9 +1998,7 @@ export default function App() {
   profileCoverFile,
   setProfileCoverFile,
   saveProfile
-}} />   </form>}
-          </>}
-        </section> : view === 'discover' ? <DiscoverPage
+}} /> : view === 'discover' ? <DiscoverPage
           authors={discoverAuthors}
           filter={discoverFilter}
           onFilterChange={setDiscoverFilter}

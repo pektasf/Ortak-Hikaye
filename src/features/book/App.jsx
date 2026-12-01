@@ -22,6 +22,7 @@ import { parseNavigationHash, resolveInitialNavigation } from './navigation-stat
 import { useAppNavigation } from './use-app-navigation.js';
 import AppHeader from './AppHeader.jsx';
 import AdminPage from './AdminPage.jsx';
+import DiscoverPage from './DiscoverPage.jsx';
 import WordChainRoom from './WordChainRoom.jsx';
 import HangmanRoom from './HangmanRoom.jsx';
 import { readWriterCanvasBlocks, validateWriterBlockOwnership, mergeProtectedBlocksForDraft } from './writer-blocks.js';
@@ -2162,46 +2163,16 @@ export default function App() {
             </div>
           </form>}
           </>}
-        </section> : view === 'discover' ? (() => {
-          const filteredAuthors = discoverAuthors.filter(author =>
-            discoverFilter === 'following' ? Boolean(author.is_following) : true
-          );
-          return <section className="discover-page">
-            <div className="discover-heading">
-              <div className="discover-heading-top">
-                <div>
-                  <span className="eyebrow">ORTAK ROMAN TOPLULUĞU</span>
-                  <h1>Yazarları keşfet.</h1>
-                  <p>Yeni sesler bul, yazarları takip et ve birlikte yazacağın insanlarla tanış.</p>
-                </div>
-                <div className="discover-filter-pills" role="tablist" aria-label="Yazar filtresi">
-                  <button type="button" role="tab" aria-selected={discoverFilter === 'all'} className={discoverFilter === 'all' ? 'active' : ''} onClick={() => setDiscoverFilter('all')}>Tüm yazarlar ({discoverAuthors.length})</button>
-                  <button type="button" role="tab" aria-selected={discoverFilter === 'following'} className={discoverFilter === 'following' ? 'active' : ''} onClick={() => setDiscoverFilter('following')}>Takip ettiklerim ({discoverAuthors.filter(a => a.is_following).length})</button>
-                </div>
-              </div>
-              <div className="discover-search-wrap">
-                <input value={authorQuery} onChange={e => {setAuthorQuery(e.target.value);loadDiscover(e.target.value);}} placeholder="Yazar adı veya biyografide ara…" aria-label="Yazar ara"/>
-                {authorQuery && <button type="button" className="discover-clear-btn" aria-label="Aramayı temizle" onClick={() => {setAuthorQuery('');loadDiscover('');}}>×</button>}
-              </div>
-            </div>
-            <div className="discover-grid">{filteredAuthors.map(author => <article className="author-card" key={author.id}>
-              <button type="button" className="author-card-main" onClick={() => openProfile(author.id)}>
-                <div className="author-card-head">
-                  <span className="profile-avatar">{(author.display_name || 'Y').slice(0,1).toLocaleUpperCase('tr-TR')}</span>
-                  {author.is_following && <span className="author-following-badge">✓ Takipte</span>}
-                </div>
-                <strong>{author.display_name}</strong>
-                <p>{author.bio || 'Henüz kendini tanıtmadı.'}</p>
-                <small>{author.followers_count} takipçi · {author.following_count} takip</small>
-              </button>
-              <div className="author-card-actions">
-                <button type="button" className="button light" onClick={() => openProfile(author.id)}>Profili gör</button>
-                <button type="button" className={'button ' + (author.is_following ? 'light' : '')} onClick={() => toggleFollow(author.id,author.is_following)}>{author.is_following ? 'Takibi bırak' : '+ Takip et'}</button>
-              </div>
-            </article>)}</div>
-            {!filteredAuthors.length && <div className="chapter-empty"><span>✦</span><h2>{discoverFilter === 'following' ? 'Henüz takip ettiğin bir yazar yok.' : 'Henüz eşleşen yazar yok.'}</h2><p>{discoverFilter === 'following' ? 'Tüm yazarlar sekmesinden kalemini beğendiğin kişileri takip edebilirsin.' : 'Başka bir isimle ara veya topluluğa yeni yazarlar davet et.'}</p></div>}
-          </section>;
-        })() : view === 'word-game' ? <WordChainRoom userId={userId} initialInviteCode={wordGameInviteCode || window.localStorage.getItem('ortak_roman_word_game_invite') || ''} onInviteConsumed={consumeWordGameInvite} onOpenHangman={() => setView('hangman-game')} onBack={() => setView('home')} /> : view === 'hangman-game' ? <HangmanRoom userId={userId} initialInviteCode={hangmanInviteCode || window.localStorage.getItem('ortak_roman_hangman_invite') || ''} onInviteConsumed={consumeHangmanInvite} onBack={() => setView('word-game')} /> : view === 'reader' ? <section className={'reader-page' + (readerFocusMode ? ' reader-focus-mode' : '')}>
+        </section> : view === 'discover' ? <DiscoverPage
+          authors={discoverAuthors}
+          filter={discoverFilter}
+          onFilterChange={setDiscoverFilter}
+          query={authorQuery}
+          onQueryChange={setAuthorQuery}
+          onSearch={loadDiscover}
+          onOpenProfile={openProfile}
+          onToggleFollow={toggleFollow}
+        /> : view === 'word-game' ? <WordChainRoom userId={userId} initialInviteCode={wordGameInviteCode || window.localStorage.getItem('ortak_roman_word_game_invite') || ''} onInviteConsumed={consumeWordGameInvite} onOpenHangman={() => setView('hangman-game')} onBack={() => setView('home')} /> : view === 'hangman-game' ? <HangmanRoom userId={userId} initialInviteCode={hangmanInviteCode || window.localStorage.getItem('ortak_roman_hangman_invite') || ''} onInviteConsumed={consumeHangmanInvite} onBack={() => setView('word-game')} /> : view === 'reader' ? <section className={'reader-page' + (readerFocusMode ? ' reader-focus-mode' : '')}>
           <div className="reader-topline"><button className="text-button" onClick={() => setView('workspace')}>← Çalışma alanı</button><span className="eyebrow">ORTAK ROMAN · KİTAP OKUYUCU</span><button className="text-button" onClick={() => setView('home')}>Kitaplığıma dön</button></div>
           {readerCoverOpen && <div className="reader-toolbar">
             {stories.length > 1 && <label className="reader-select-field"><span>ESER</span><select value={activeStoryId} onChange={e=>{setActiveStoryId(e.target.value);setReadingIndex(0);setReaderPageIndex(0);}}>{stories.map(story=><option key={story.id} value={story.id}>{story.title}</option>)}</select></label>}

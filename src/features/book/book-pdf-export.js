@@ -40,7 +40,7 @@ function renderChapterBody(chapter, highlights = []) {
     return content.split(/\r?\n+/).map((paragraph, index, parts) => {
       const trimmed = paragraph.trim();
       if (!trimmed) return '';
-      const offset = content.indexOf(paragraph);
+      const offset = content.indexOf(paragraph) + (paragraph.length - paragraph.trimStart().length);
       const rendered = renderHighlightedParagraph(trimmed, block.id, Math.max(0, offset), highlights);
       return '<div class="paragraph"><p>' + rendered + '</p>' +
         (author ? '<div class="credit">YAZAR · ' + escapeBookHtml(author) + '</div>' : '') +

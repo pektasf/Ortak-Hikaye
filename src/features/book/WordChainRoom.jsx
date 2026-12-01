@@ -21,6 +21,7 @@ export default function WordChainRoom({ userId, onBack }) {
   const [word, setWord] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  const [validating, setValidating] = useState(false);
   const [now, setNow] = useState(Date.now());
 
   const room = roomState?.room || null;
@@ -38,6 +39,20 @@ export default function WordChainRoom({ userId, onBack }) {
   const currentWord = roomState?.chain_current_word || room?.chain_seed_word || '';
   const nextLetter = roomState?.chain_next_letter || currentWord.slice(-1).toLocaleLowerCase('tr-TR');
   const myTurnWords = entries.filter(entry => entry.turn_number === ((Number(roomState?.current_round || 1) - 1) * playerCount + Number(roomState?.current_turn_position || 1)) && entry.player_id === userId).length;
+
+  const validateDictionaryWord = async candidate => {
+    const { data, error } = await supabase.functions.invoke('validate-word-chain-word', {
+      body: { word: candidate }
+    });
+    if (error) throw new Error(data?.error || 'TDK sözlük doğrulaması şu anda yapılamıyor. Tekrar dene.');
+    if (data?.valid === null || data?.retryable) {
+      throw new Error(data?.error || 'Sözlük servisine ulaşılamadı. Kelime puanlanmadı; tekrar dene.');
+    }
+    if (data?.valid !== true) {
+      throw new Error('“' + candidate + '” TDK Güncel Türkçe Sözlükte bulunamadı. Bu kelime kabul edilmedi.');
+    }
+    return data;
+  };
 
   const refresh = useCallback(async (id = roomId) => {
     if (!id) return;
@@ -97,19 +112,27 @@ export default function WordChainRoom({ userId, onBack }) {
     }
 
     setBusy(true);
-    setNotice('');
-    const { data, error } = await supabase.rpc('create_word_chain_room', {
-      p_title: title,
-      p_max_players: count,
-      p_chain_seed_word: cleanSeed,
-      p_turn_duration_seconds: duration,
-      p_points_per_word: score,
-      p_require_unique_words: uniqueWords,
-      p_rules: rules
-    });
-    setBusy(false);
-    if (error) setNotice(error.message);
-    else if (data?.room_id) setRoomId(data.room_id);
+    setValidating(true);
+    setNotice('Başlangıç kelimesi TDK sözlüğünde doğrulanıyor…');
+    try {
+      await validateDictionaryWord(cleanSeed);
+      const { data, error } = await supabase.rpc('create_word_chain_room', {
+        p_title: title,
+        p_max_players: count,
+        p_chain_seed_word: cleanSeed,
+        p_turn_duration_seconds: duration,
+        p_points_per_word: score,
+        p_require_unique_words: uniqueWords,
+        p_rules: rules
+      });
+      if (error) throw error;
+      if (data?.room_id) setRoomId(data.room_id);
+    } catch (error) {
+      setNotice(error.message || 'Oda oluşturulamadı.');
+    } finally {
+      setBusy(false);
+      setValidating(false);
+    }
   };
 
   const joinRoom = async event => {
@@ -125,18 +148,25 @@ export default function WordChainRoom({ userId, onBack }) {
   const submitWord = async event => {
     event.preventDefault();
     if (!word.trim() || !isMyTurn) return;
+    const candidate = word.trim();
     setBusy(true);
-    setNotice('');
-    const { error } = await supabase.rpc('submit_word_chain_room_word', {
-      p_room_id: roomId,
-      p_word: word.trim()
-    });
-    setBusy(false);
-    if (error) setNotice(error.message);
-    else {
+    setValidating(true);
+    setNotice('Kelime TDK sözlüğünde kontrol ediliyor…');
+    try {
+      await validateDictionaryWord(candidate);
+      const { error } = await supabase.rpc('submit_word_chain_room_word', {
+        p_room_id: roomId,
+        p_word: candidate
+      });
+      if (error) throw error;
       setWord('');
-      setNotice('Kelime zincire eklendi. Sıran devam ediyor; yeni kelime yazabilirsin.');
+      setNotice('Kelime TDK tarafından doğrulandı ve zincire eklendi. Sıran devam ediyor.');
       await refresh(roomId);
+    } catch (error) {
+      setNotice(error.message || 'Kelime doğrulanamadı.');
+    } finally {
+      setBusy(false);
+      setValidating(false);
     }
   };
 
@@ -186,7 +216,7 @@ export default function WordChainRoom({ userId, onBack }) {
             <label className="word-room-check"><input type="checkbox" checked={uniqueWords} onChange={e => setUniqueWords(e.target.checked)} /> Aynı kelime tekrar kullanılamasın</label>
             <label>Ek oyun kuralları<textarea rows="3" maxLength="1000" value={rules} onChange={e => setRules(e.target.value)} placeholder="Oyuncuların uyması gereken ek kurallar…" /></label>
           </section>
-          <button className="button" disabled={busy}>{busy ? 'Oluşturuluyor…' : 'Odayı oluştur ve oyuncuları davet et'}</button>
+          <button className="button" disabled={busy}>{busy ? 'Oluşturuluyor…' : '{validating ? 'Sözlükte doğrulanıyor…' : 'Odayı oluştur ve oyuncuları davet et'}'}</button>
         </form>
 
         <form className="word-room-card word-room-join" onSubmit={joinRoom}>
@@ -237,7 +267,7 @@ export default function WordChainRoom({ userId, onBack }) {
                 <label htmlFor="word-room-word">{isMyTurn ? 'Son harfle başlayan yeni kelime' : 'Sıra sende olduğunda kelime yazabilirsin'}</label>
                 <div>
                   <input id="word-room-word" value={word} maxLength="40" onChange={e => setWord(e.target.value)} disabled={!isMyTurn || busy} placeholder={isMyTurn ? nextLetter.toLocaleUpperCase('tr-TR') + ' harfiyle başlayan kelime…' : 'Sıranı bekle…'} />
-                  <button className="button" disabled={!isMyTurn || busy || !word.trim()}>Kelimeyi ekle</button>
+                  <button className="button" disabled={!isMyTurn || busy || !word.trim()}>{validating ? 'Sözlükte kontrol…' : 'Kelimeyi ekle'}</button>
                 </div>
                 <small>{isMyTurn ? (remainingMs == null ? 'Süre sınırı yok · Hazır olduğunda turunu bitirebilirsin.' : 'Turunda birden fazla kelime yazabilirsin. Kalan süre: ' + Math.ceil(remainingMs / 1000) + ' saniye.') : 'Diğer oyuncuların kelimeleri anlık olarak burada görünür.'}</small>
               </form>

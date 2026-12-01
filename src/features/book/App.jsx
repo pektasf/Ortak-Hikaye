@@ -497,19 +497,25 @@ export default function App() {
         if (error && active) setNotice('Hikâye daveti doğrulanamadı: ' + error.message);
       }
       window.localStorage.removeItem('ortak_roman_bootstrap');
-      const [{ data: profile, error: profileError }, { data: memberships, error: membershipError }] = await Promise.all([
+      const [{ data: profile, error: profileError }, { data: memberships, error: membershipError }, { data: restriction, error: restrictionError }] = await Promise.all([
         supabase.from('profiles').select('role,display_name').eq('id', session.user.id).maybeSingle(),
-        supabase.from('story_members').select('story_id,role').eq('user_id', session.user.id)
+        supabase.from('story_members').select('story_id,role').eq('user_id', session.user.id),
+        supabase.from('user_restrictions').select('reason,expires_at').eq('user_id', session.user.id).maybeSingle()
       ]);
       if (!active) return;
       if (profileError) setNotice('Profil kontrolü yapılamadı: ' + profileError.message);
       if (membershipError) setNotice('Hikâye üyeliği kontrol edilemedi: ' + membershipError.message);
+      if (restrictionError) setNotice('Hesap durumu kontrol edilemedi: ' + restrictionError.message);
       const nextRole = profile?.role || 'writer';
-      const allowed = ['owner', 'moderator'].includes(nextRole) || Boolean(memberships?.length);
+      const restricted = Boolean(restriction && (!restriction.expires_at || new Date(restriction.expires_at).getTime() > Date.now()));
+      const allowed = !restricted && (['owner', 'moderator'].includes(nextRole) || Boolean(memberships?.length));
       setRole(nextRole);
       setAuthorized(allowed);
       if (profile?.display_name && profile.display_name !== 'Yazar') setName(profile.display_name);
-      if (!allowed) setNotice('Bu hesap henüz bir hikâyeye üye değil. Geçerli hikâye davet bağlantısını açıp yeniden giriş yap.');
+      if (restricted) {
+        const expiry = restriction.expires_at ? ' Kısıtlama bitişi: ' + new Date(restriction.expires_at).toLocaleString('tr-TR') + '.' : ' Kısıtlama süresiz.';
+        setNotice('Hesabın yönetici tarafından kısıtlandı.' + expiry + (restriction.reason ? ' Gerekçe: ' + restriction.reason : ''));
+      } else if (!allowed) setNotice('Bu hesap henüz bir hikâyeye üye değil. Geçerli hikâye davet bağlantısını açıp yeniden giriş yap.');
     }
     checkAccess();
     return () => { active = false; };

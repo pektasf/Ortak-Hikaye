@@ -169,7 +169,8 @@ export default function App() {
   const [activeStoryId, setActiveStoryId] = useState(() => {
     try {
       const route = parseNavigationHash(window.location.hash);
-      return route?.storyId || window.localStorage.getItem('ortak_roman_active_story') || '';
+      if (route) return route.storyId;
+      return window.localStorage.getItem('ortak_roman_active_story') || '';
     } catch { return ''; }
   });
   const [storyTitleDraft, setStoryTitleDraft] = useState('');
@@ -188,7 +189,8 @@ export default function App() {
   const [activeChapterId, setActiveChapterId] = useState(() => {
     try {
       const route = parseNavigationHash(window.location.hash);
-      return route?.chapterId || window.localStorage.getItem('ortak_roman_active_chapter') || '';
+      if (route) return route.chapterId;
+      return window.localStorage.getItem('ortak_roman_active_chapter') || '';
     } catch { return ''; }
   });
   const [editorTitle, setEditorTitle] = useState('');

@@ -15,6 +15,7 @@ import '../../styles/reader-experience.css';
 import '../../styles/reader-book-flow.css';
 import '../../styles/editorial-theme.css';
 import '../../styles/atelier-reference.css';
+import '../../styles/admin-moderation.css';
 import { findReaderAuthorBlock, findReaderParagraphOffset, getReaderParagraphCredits } from './reader-attribution.js';
 import { normalizeWriterPaste } from './writer-input.js';
 import { readWriterCanvasBlocks, validateWriterBlockOwnership, mergeProtectedBlocksForDraft } from './writer-blocks.js';
@@ -227,6 +228,11 @@ export default function App() {
   const [pollSelections, setPollSelections] = useState({});
   const [pollBusy, setPollBusy] = useState({});
   const [postBusy, setPostBusy] = useState(false);
+  const [adminUsers, setAdminUsers] = useState([]);
+  const [adminAudit, setAdminAudit] = useState([]);
+  const [adminLoading, setAdminLoading] = useState(false);
+  const [adminBusy, setAdminBusy] = useState(false);
+  const [adminReason, setAdminReason] = useState('');
   const [profileBusy, setProfileBusy] = useState(false);
   const [discoverAuthors, setDiscoverAuthors] = useState([]);
   const [authorQuery, setAuthorQuery] = useState('');
@@ -238,11 +244,12 @@ export default function App() {
   const [writingPresenceReady, setWritingPresenceReady] = useState(false);
   const [loadingChapterContent, setLoadingChapterContent] = useState(false);
   const [lockNotice, setLockNotice] = useState('');
-  const [view, setView] = useState(() => { try { const saved = window.localStorage.getItem('ortak_roman_view'); return ['home','workspace','reader','discover','profile','feed'].includes(saved) ? saved : 'home'; } catch { return 'home'; } });
+  const [view, setView] = useState(() => { try { const saved = window.localStorage.getItem('ortak_roman_view'); return ['home','workspace','reader','discover','profile','feed','admin'].includes(saved) ? saved : 'home'; } catch { return 'home'; } });
   const [navOpen, setNavOpen] = useState(false);
   const [theme, setTheme] = useState(() => { try { return window.localStorage.getItem('ortak_roman_theme') === 'dark' ? 'dark' : 'light'; } catch { return 'light'; } });
   useEffect(() => { setNavOpen(false); }, [view]);
   useEffect(() => { if (view === 'feed' && session?.user?.id) loadAuthorPosts(null); }, [view, session?.user?.id]);
+  useEffect(() => { if (view === 'admin' && role === 'owner' && session?.user?.id) loadAdminData(); }, [view, role, session?.user?.id]);
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     document.documentElement.classList.toggle('dark', theme === 'dark');
@@ -1082,6 +1089,37 @@ export default function App() {
     return data || [];
   }
 
+  async function loadAdminData() {
+    if (role !== 'owner') return;
+    setAdminLoading(true);
+    const [{ data: users, error: usersError }, { data: audit, error: auditError }] = await Promise.all([
+      supabase.rpc('admin_list_users'),
+      supabase.from('admin_audit_log').select('*').order('created_at', { ascending: false }).limit(30)
+    ]);
+    if (usersError) setNotice('Kullanıcı listesi yüklenemedi: ' + usersError.message);
+    else setAdminUsers(users || []);
+    if (auditError) setNotice('Yönetim kayıtları yüklenemedi: ' + auditError.message);
+    else setAdminAudit(audit || []);
+    setAdminLoading(false);
+  }
+
+  async function runAdminAction(action, payload = {}) {
+    if (role !== 'owner' || adminBusy) return false;
+    setAdminBusy(true);
+    const { data, error } = await supabase.functions.invoke('admin-moderation', {
+      body: { action, ...payload }
+    });
+    setAdminBusy(false);
+    if (error || data?.error) {
+      setNotice('Yönetim işlemi başarısız: ' + (data?.error || error?.message || 'Bilinmeyen hata'));
+      return false;
+    }
+    setNotice(data?.message || 'Yönetim işlemi tamamlandı.');
+    await loadAdminData();
+    if (view === 'feed') await loadAuthorPosts(null);
+    return true;
+  }
+
   async function saveProfile(event) {
     event.preventDefault();
     setProfileBusy(true);
@@ -1329,14 +1367,25 @@ export default function App() {
     setPostCommentBusy(current => ({ ...current, [postId]: false }));
   }
 
-  async function deletePostComment(postId, commentId) {
+  async function deletePostComment(postId, commentId, commentAuthorId = userId) {
     if (!window.confirm('Bu yorumu silmek istiyor musun?')) return;
+    if (commentAuthorId !== userId) {
+      if (role !== 'owner') return;
+      const ok = await runAdminAction('delete_comment', { content_id: commentId, reason: adminReason });
+      if (ok) await loadPostComments(postId);
+      return;
+    }
     const { error } = await supabase.from('author_post_comments').delete().eq('id', commentId).eq('author_id', userId);
     if (error) setNotice('Yorum silinemedi: ' + error.message); else await loadPostComments(postId);
   }
 
-  async function deleteAuthorPost(postId) {
+  async function deleteAuthorPost(postId, postAuthorId = userId) {
     if (!window.confirm('Bu paylaşımı silmek istiyor musun?')) return;
+    if (postAuthorId !== userId) {
+      if (role !== 'owner') return;
+      await runAdminAction('delete_post', { content_id: postId, reason: adminReason });
+      return;
+    }
     const { data: media, error: mediaLookupError } = await supabase
       .from('author_post_media').select('storage_path').eq('post_id', postId).eq('author_id', userId);
     if (mediaLookupError) { setNotice('Paylaşım görselleri kontrol edilemedi: ' + mediaLookupError.message); return; }
@@ -1710,6 +1759,7 @@ export default function App() {
             <button type="button" className={'nav-link' + (view === 'workspace' ? ' active' : '')} aria-current={view === 'workspace' ? 'page' : undefined} onClick={() => setView('workspace')}><span aria-hidden="true">▤</span> Çalışma alanı</button>
             <button type="button" className={'nav-link' + (view === 'reader' ? ' active' : '')} aria-current={view === 'reader' ? 'page' : undefined} onClick={() => setView('reader')}><span aria-hidden="true">◫</span> Kitaplığı oku</button>
             <button type="button" className={'nav-link' + (view === 'feed' ? ' active' : '')} aria-current={view === 'feed' ? 'page' : undefined} onClick={() => setView('feed')}><span aria-hidden="true">▤</span> Akış</button>
+            {role === 'owner' && <button type="button" className={'nav-link' + (view === 'admin' ? ' active' : '')} aria-current={view === 'admin' ? 'page' : undefined} onClick={() => setView('admin')}><span aria-hidden="true">⚙</span> Yönetim</button>}
             <button type="button" className={'nav-link' + (view === 'discover' ? ' active' : '')} aria-current={view === 'discover' ? 'page' : undefined} onClick={() => setView('discover')}><span aria-hidden="true">⌕</span> Yazarları keşfet</button>
           </div>
           <div className="nav-account">
@@ -1753,7 +1803,41 @@ export default function App() {
           <div className="login-footnote"><span>◈</span> Şifresiz e-posta doğrulaması. Aynı e-posta ile tüm cihazlardan giriş yapabilirsin.</div>
         </section>
       </div> : <>
-        {view === 'profile' ? <section className="profile-page">
+        {view === 'admin' && role === 'owner' ? <section className="admin-page">
+          <header className="admin-page-heading">
+            <div><span className="eyebrow">ORTAK ROMAN · YÖNETİM MERKEZİ</span><h1>Topluluğu yönet.</h1><p>Kullanıcı erişimini, paylaşımları ve moderasyon geçmişini buradan yönetebilirsin.</p></div>
+            <button type="button" className="button light" onClick={loadAdminData} disabled={adminLoading}>{adminLoading ? 'Yenileniyor…' : '↻ Yenile'}</button>
+          </header>
+          <div className="admin-summary-grid">
+            <article><span>TOPLAM HESAP</span><strong>{adminUsers.length}</strong><small>Kayıtlı yazar</small></article>
+            <article><span>AKTİF KISITLAMA</span><strong>{adminUsers.filter(item => item.is_restricted).length}</strong><small>Yazma ve topluluk erişimi kapalı</small></article>
+            <article><span>TOPLAM PAYLAŞIM</span><strong>{adminUsers.reduce((sum,item)=>sum+Number(item.posts_count||0),0)}</strong><small>Yazar akışındaki içerik</small></article>
+          </div>
+          <section className="admin-panel">
+            <div className="admin-panel-heading"><div><span className="eyebrow">HESAP VE ERİŞİM</span><h2>Kullanıcılar</h2></div><span>{adminUsers.length} hesap</span></div>
+            <label className="admin-reason-field">Yönetim gerekçesi <input value={adminReason} onChange={event=>setAdminReason(event.target.value)} maxLength={500} placeholder="Kısıtlama veya içerik kaldırma gerekçesi…"/></label>
+            {adminLoading ? <p className="admin-empty">Kullanıcılar yükleniyor…</p> : <div className="admin-user-list">
+              {adminUsers.map(item=><article className="admin-user-card" key={item.id}>
+                <div className="admin-user-identity"><span className="admin-user-avatar">{(item.display_name||'Y').slice(0,1).toLocaleUpperCase('tr-TR')}</span><div><strong>{item.display_name}</strong><small>{item.email || (item.is_anonymous ? 'Cihaza bağlı anonim hesap' : 'E-posta belirtilmemiş')}</small><small>Katılım: {new Date(item.created_at).toLocaleDateString('tr-TR')} · {item.stories_count} eser · {item.posts_count} paylaşım</small></div></div>
+                <div className="admin-user-status">{item.role === 'owner' ? <span className="admin-status-pill owner">Ana yönetici</span> : item.role === 'moderator' ? <span className="admin-status-pill">Moderatör</span> : item.is_restricted ? <span className="admin-status-pill restricted">Kısıtlı</span> : <span className="admin-status-pill active">Aktif</span>}
+                  {item.is_restricted && <small>{item.restriction_expires_at ? 'Bitiş: '+new Date(item.restriction_expires_at).toLocaleString('tr-TR') : 'Süresiz kısıtlama'}{item.restriction_reason ? ' · '+item.restriction_reason : ''}</small>}
+                </div>
+                {item.role === 'writer' && <div className="admin-user-actions">
+                  {item.is_restricted ? <button type="button" className="button light" disabled={adminBusy} onClick={()=>runAdminAction('unrestrict_user',{user_id:item.id,reason:adminReason})}>Kısıtlamayı kaldır</button> : <>
+                    <button type="button" className="button light" disabled={adminBusy || !adminReason.trim()} onClick={()=>runAdminAction('restrict_user',{user_id:item.id,duration_hours:24,reason:adminReason})}>24 saat kısıtla</button>
+                    <button type="button" className="button light" disabled={adminBusy || !adminReason.trim()} onClick={()=>runAdminAction('restrict_user',{user_id:item.id,duration_hours:168,reason:adminReason})}>7 gün</button>
+                    <button type="button" className="button light danger-button" disabled={adminBusy || !adminReason.trim()} onClick={()=>runAdminAction('restrict_user',{user_id:item.id,duration_hours:null,reason:adminReason})}>Süresiz</button>
+                  </>}
+                  <button type="button" className="text-button danger" disabled={adminBusy} onClick={()=>{if(window.confirm(item.display_name+' hesabı kalıcı olarak silinecek. Kişisel profil, akış paylaşımları ve yorumları kaldırılacak. Ortak hikâye metinleri korunacak ve sahiplik sana devredilecek. Devam edilsin mi?'))runAdminAction('delete_user',{user_id:item.id,reason:adminReason});}}>Hesabı sil</button>
+                </div>}
+              </article>)}
+            </div>}
+          </section>
+          <section className="admin-panel">
+            <div className="admin-panel-heading"><div><span className="eyebrow">DENETİM İZİ</span><h2>Son yönetim işlemleri</h2></div><span>Son 30 kayıt</span></div>
+            {adminAudit.length ? <div className="admin-audit-list">{adminAudit.map(item=><article key={item.id}><span className="admin-audit-action">{({restrict_user:'Kullanıcı kısıtlandı',unrestrict_user:'Kısıtlama kaldırıldı',delete_post:'Paylaşım kaldırıldı',delete_comment:'Yorum kaldırıldı',delete_user:'Hesap silindi'})[item.action] || item.action}</span><time>{new Date(item.created_at).toLocaleString('tr-TR')}</time><small>{item.reason || 'Gerekçe belirtilmedi'}{item.target_user_id ? ' · '+item.target_user_id.slice(0,8) : ''}</small></article>)}</div> : <p className="admin-empty">Henüz yönetim işlemi kaydedilmedi.</p>}
+          </section>
+        </section> : view === 'profile' ? <section className="profile-page">
           <div className="profile-page-heading">
             <button className="text-button" onClick={() => setView('workspace')}>← Çalışma alanına dön</button>
             <span className="eyebrow">ORTAK ROMAN · YAZAR KARTI</span>
@@ -1882,7 +1966,7 @@ export default function App() {
                   {post.avatar_url ? <img src={post.avatar_url} alt="" /> : <span>{(post.author_name || 'Y').slice(0,1).toLocaleUpperCase('tr-TR')}</span>}
                   <span><strong>{post.author_name}</strong><small>{new Date(post.created_at).toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'})}</small></span>
                 </button>
-                {post.author_id === userId && <button type="button" className="author-post-delete" onClick={() => deleteAuthorPost(post.id)} aria-label="Paylaşımı sil">×</button>}
+                {(post.author_id === userId || role === 'owner') && <button type="button" className="author-post-delete" onClick={() => deleteAuthorPost(post.id, post.author_id)} aria-label="Paylaşımı sil">×</button>}
               </div>
               {renderPostContent(post)}
               <button type="button" className={'author-post-like' + (post.is_liked ? ' is-liked' : '')} onClick={() => togglePostLike(post)} aria-pressed={post.is_liked}>♡ <span>{post.likes_count}</span> Beğen</button>
@@ -1897,7 +1981,7 @@ export default function App() {
                   {postComments[post.id].map(comment => <article className="author-post-comment" key={comment.id}>
                     {comment.avatar_url ? <img src={comment.avatar_url} alt="" /> : <span className="author-post-comment-avatar">{(comment.author_name || 'Y').slice(0,1).toLocaleUpperCase('tr-TR')}</span>}
                     <div className="author-post-comment-body"><div><strong>{comment.author_name || 'Yazar'}</strong><small>{new Date(comment.created_at).toLocaleDateString('tr-TR',{day:'numeric',month:'short',year:'numeric'})}</small></div><p>{comment.body}</p></div>
-                    {comment.author_id === userId && <button type="button" className="author-post-comment-delete" onClick={() => deletePostComment(post.id, comment.id)} aria-label="Yorumu sil">×</button>}
+                    {(comment.author_id === userId || role === 'owner') && <button type="button" className="author-post-comment-delete" onClick={() => deletePostComment(post.id, comment.id, comment.author_id)} aria-label="Yorumu sil">×</button>}
                   </article>)}
                 </div> : <p className="author-post-comments-empty">Henüz yorum yok. İlk yorumu sen yaz.</p>}
                 <form className="author-post-comment-form" onSubmit={event => createPostComment(event, post.id)}>

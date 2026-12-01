@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase/client.js';
 import './hangman-room.css';
 
@@ -49,6 +49,7 @@ export default function HangmanRoom({ userId, onBack, initialInviteCode = '', on
   const [copied, setCopied] = useState(false);
   const [wordGuess, setWordGuess] = useState('');
   const [secondsLeft, setSecondsLeft] = useState(20);
+  const expiryRequestRef = useRef('');
 
   const room = roomState?.room || null;
   const players = roomState?.players || [];
@@ -121,7 +122,9 @@ export default function HangmanRoom({ userId, onBack, initialInviteCode = '', on
     const updateClock = async () => {
       const remaining = Math.max(0, 20 - Math.floor((Date.now() - new Date(room.turn_started_at).getTime()) / 1000));
       setSecondsLeft(remaining);
-      if (remaining === 0) {
+      const turnKey = room.turn_started_at;
+      if (remaining === 0 && expiryRequestRef.current !== turnKey) {
+        expiryRequestRef.current = turnKey;
         const { data, error } = await supabase.rpc('expire_hangman_turn', { p_room_id: roomId });
         if (!error && data?.expired) {
           setNotice('Süre doldu. Sıra sonraki oyuncuya geçti.');

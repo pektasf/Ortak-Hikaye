@@ -388,7 +388,7 @@ export default function WordChainRoom({ userId, onBack, initialInviteCode = '', 
           <button className="button" disabled={busy || joinCode.trim().length !== 6}>Odaya katıl</button>
         </form>
       </div>
-      {gameHistory.length > 0 && <section className="word-room-lobby-history"><div className="word-room-section-title"><h2>Oyun geçmişim</h2><span>{gameHistory.length} tamamlanan oyun</span></div>{gameHistory.map(game => <article className="word-room-history-item" key={game.room_id}><div><strong>{game.title}</strong><small>{game.game_mode === "story_chain" ? "Hikâye Zinciri" : "Kelime Zinciri"} · {game.finished_at ? new Date(game.finished_at).toLocaleString("tr-TR") : ""} · {game.player_count} oyuncu</small></div><div><b>{game.my_score ?? 0} puan</b><small>{game.winner_name ? "Birinci: " + game.winner_name : ""}</small></div></article>)}</section>}
+      {gameHistory.length > 0 && <section className="word-room-lobby-history"><div className="word-room-section-title"><h2>Oyun geçmişim</h2><span>{gameHistory.length} tamamlanan oyun</span></div>{gameHistory.map(game => <article className="word-room-history-item" key={game.room_id}><div><strong>{game.title}</strong><small>{game.game_mode === "story_chain" ? "Hikâye Zinciri" : "Kelime Zinciri"} · {game.finished_at ? new Date(game.finished_at).toLocaleString("tr-TR") : ""} · {game.player_count} oyuncu</small></div><div><b>{game.game_mode === "story_chain" ? (game.my_contributions || 0) + " bölüm katkısı" : (game.my_score ?? 0) + " puan"}</b><small>{game.winner_name ? "Birinci: " + game.winner_name : ""}</small></div></article>)}</section>}
       {notice && <p className="word-room-notice" role="status">{notice}</p>}
     </section>
   );
@@ -402,7 +402,7 @@ export default function WordChainRoom({ userId, onBack, initialInviteCode = '', 
     <section className="word-room-page">
       <div className="word-room-heading">
         <button type="button" className="text-button" onClick={() => { setRoomId(''); setRoomState(null); onBack?.(); }}>← Oyun listesine dön</button>
-        <div className="word-room-invite-code"><span>{isStoryMode ? 'HİKÂYE ZİNCİRİ DAVET KODU' : 'CANLI KELİME ZİNCİRİ DAVET KODU'}</span><strong>{room.invite_code}</strong><small>Arkadaşların bu kodu “Bir oyuna katıl” alanına girebilir.</small><button type="button" className="button light" onClick={copyRoomCode}>Kodu kopyala</button><button type="button" className="button" onClick={shareRoomLink>{copiedShare ? "Bağlantı kopyalandı" : "Davet bağlantısını kopyala"}</button></div>
+        <div className="word-room-invite-code"><span>{isStoryMode ? 'HİKÂYE ZİNCİRİ DAVET KODU' : 'CANLI KELİME ZİNCİRİ DAVET KODU'}</span><strong>{room.invite_code}</strong><small>Arkadaşların bu kodu “Bir oyuna katıl” alanına girebilir.</small><button type="button" className="button light" onClick={copyRoomCode}>Kodu kopyala</button><button type="button" className="button" onClick={shareRoomLink}>{copiedShare ? "Bağlantı kopyalandı" : "Davet bağlantısını kopyala"}</button></div>
         <h1>{room.title}</h1>
         <p>{statusLabel} · Tur {roomState.current_round || 1}</p>
       </div>

@@ -207,7 +207,7 @@ begin
   if v_word='' or char_length(v_word)>40 or v_word !~ '^[A-Za-zÇĞİÖŞÜçğıöşüÂÎÛâîû]+$' then
     raise exception 'Yalnızca tek bir Türkçe kelime yazabilirsin (en fazla 40 harf).';
   end if;
-  v_normalized:=lower(normalize(v_word,NFC));
+  v_normalized:=lower(translate(normalize(v_word,NFC),'Iİ','ıi'));
 
   if not exists(
     select 1 from public.word_chain_dictionary_cache d
@@ -220,8 +220,8 @@ begin
   where room_id=p_room_id and word is not null order by chain_order desc limit 1;
 
   if v_previous_word is not null then
-    v_last_char:=lower(right(v_previous_word,1));
-    v_first_char:=lower(left(v_word,1));
+    v_last_char:=lower(translate(right(normalize(v_previous_word,NFC),1),'Iİ','ıi'));
+    v_first_char:=lower(translate(left(normalize(v_word,NFC),1),'Iİ','ıi'));
     if v_first_char<>v_last_char then
       raise exception 'Kelime zinciri hatalı: “%” harfiyle başlayan bir kelime yazmalısın.',upper(v_last_char);
     end if;
@@ -229,7 +229,7 @@ begin
 
   if v_room.require_unique_words and exists(
     select 1 from public.word_chain_room_entries
-    where room_id=p_room_id and lower(normalize(word,NFC))=v_normalized
+    where room_id=p_room_id and lower(translate(normalize(word,NFC),'Iİ','ıi'))=v_normalized
   ) then raise exception 'Bu kelime daha önce kullanıldı; başka bir kelime seç.'; end if;
 
   select count(*)+1 into v_word_number

@@ -428,3 +428,17 @@ revoke all on function public.resume_word_chain_room(uuid) from public,anon;
 grant execute on function public.resume_word_chain_room(uuid) to authenticated;
 
 create or replace function public.end_word_chain_room(p_room_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path=public,private
+as $$
+begin
+  update public.word_chain_rooms
+  set status='finished',finished_at=now(),turn_deadline_at=null,current_deadline_at=null,updated_at=now()
+  where id=p_room_id and moderator_id=auth.uid() and status in ('waiting','running','paused');
+  if not found then raise exception 'Oyunu bitirme yetkin yok veya oyun zaten sona ermiş.'; end if;
+end;
+$$;
+revoke all on function public.end_word_chain_room(uuid) from public,anon;
+grant execute on function public.end_word_chain_room(uuid) to authenticated;

@@ -35,7 +35,7 @@ export function parseNavigationHash(hash) {
 
   return {
     view,
-    storyId: route.searchParams.get('story') || '',
+    storyId: ['workspace', 'reader'].includes(view) ? (route.searchParams.get('story') || '') : '',
     chapterId: ['workspace', 'reader'].includes(view) ? (route.searchParams.get('chapter') || '') : '',
     profileId: view === 'profile' ? (route.searchParams.get('profile') || '') : '',
   };
@@ -74,10 +74,10 @@ export function resolveInitialNavigation({
   savedWordRoom = false,
 } = {}) {
   if (pendingHangmanInvite || savedHangmanRoom) {
-    return { view: 'hangman-game', storyId: '', chapterId: '' };
+    return { view: 'hangman-game', storyId: '', chapterId: '', profileId: '' };
   }
   if (pendingWordInvite || savedWordRoom) {
-    return { view: 'word-game', storyId: '', chapterId: '' };
+    return { view: 'word-game', storyId: '', chapterId: '', profileId: '' };
   }
 
   const route = parseNavigationHash(hash);

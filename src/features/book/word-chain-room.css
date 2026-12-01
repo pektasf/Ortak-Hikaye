@@ -153,3 +153,40 @@
 .word-room-result li{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--line,#e5e0d6)}
 .word-room-result li strong{flex:1}
 @media(max-width:600px){.word-room-invite-code{width:100%;padding:14px}.word-room-invite-code>strong{font-size:2.35rem}.word-room-lobby-item,.word-room-history-item{flex-wrap:wrap}.word-room-lobby-item>div,.word-room-history-item>div{flex-basis:100%}.word-room-author-search{flex-direction:column}}
+
+
+/* Live word-chain readability: make the latest contribution and every submitted word unmistakable. */
+.word-room-chain-current .word-room-last-word-author{
+  display:block;
+  margin:0 auto 10px;
+  color:var(--accent,#8a6849);
+  font-size:.82rem;
+  font-weight:700;
+  letter-spacing:0;
+}
+.word-room-timeline ol li{
+  grid-template-columns:32px minmax(100px,.8fr) minmax(110px,1.2fr) auto;
+  gap:12px;
+}
+.word-room-timeline li .word-room-word-value{
+  display:block;
+  min-width:0;
+  padding:9px 12px;
+  border:1px solid var(--line,#e5e0d6);
+  border-radius:10px;
+  background:var(--surface,#f7f5ef);
+  color:var(--ink,#24231f);
+  font:600 1rem/1.35 Georgia,serif;
+  overflow-wrap:anywhere;
+  text-align:left;
+}
+.word-room-timeline li em{white-space:nowrap}
+@media(max-width:700px){
+  .word-room-timeline ol li{
+    grid-template-columns:26px minmax(0,1fr) auto;
+    gap:8px;
+  }
+  .word-room-timeline ol li>div{grid-column:2}
+  .word-room-timeline ol li .word-room-word-value{grid-column:2 / 4;grid-row:2}
+  .word-room-timeline ol li em{grid-column:3;grid-row:1}
+}

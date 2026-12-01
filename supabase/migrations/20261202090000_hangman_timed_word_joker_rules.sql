@@ -284,11 +284,11 @@ begin
     if p_action='joker' then
       -- A joker reveals one position without consuming the player's turn.
       update public.hangman_rooms
-      set wrong_guesses=v_wrong,turn_started_at=v_now
+      set wrong_guesses=v_wrong
       where id=p_room_id;
     elsif p_action='letter' and v_correct and coalesce(v_room.consecutive_guesses,0)=0 then
       update public.hangman_rooms
-      set wrong_guesses=v_wrong,consecutive_guesses=1,turn_started_at=v_now
+      set wrong_guesses=v_wrong,consecutive_guesses=1
       where id=p_room_id;
     else
       v_next_position := v_room.current_turn_position + 1;

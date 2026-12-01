@@ -336,7 +336,7 @@ export default function WordChainRoom({ userId, onBack }) {
                     <label htmlFor="word-room-story-text">Hikâyeye ekleyeceğin bölüm</label>
                     <textarea id="word-room-story-text" rows="8" maxLength="2000" value={storyText} onChange={e => setStoryText(e.target.value)} disabled={busy} placeholder="Önceki bölümün devamını yaz… Karakterleri, olayları ve konuyu tutarlı biçimde ilerlet." />
                     <small>{storyText.trim() ? storyText.trim().split(/\s+/).length : 0} / 250 kelime · En az 8 kelime ve 40 karakter yazmalısın. Katkıyı gönderdiğinde sıran sonraki yazara geçer.</small>
-                    <button className="button" disabled={busy || storyText.trim().split(/\s+/).filter(Boolean).length < 8}>{busy ? 'Gönderiliyor…' : 'Katkıyı gönder ve sırayı geçir'}</button>
+                    <button className="button" disabled={busy || storyText.trim().length < 40 || storyText.trim().split(/\s+/).filter(Boolean).length < 8}>{busy ? 'Gönderiliyor…' : 'Katkıyı gönder ve sırayı geçir'}</button>
                   </form>
                 ) : <p className="word-room-story-wait">Hikâyenin önceki bölümlerini okuyabilir, sıra sana geldiğinde devam edebilirsin.</p>}
                 {(isMyTurn || isModerator) && <button type="button" className="button light word-room-end-turn" disabled={busy} onClick={finishTurn}>{isStoryMode ? (isModerator && !isMyTurn ? 'Aktif oyuncunun turunu geç' : 'Bu turu pas geç') : 'Turumu bitir ve sırayı geçir'}</button>}

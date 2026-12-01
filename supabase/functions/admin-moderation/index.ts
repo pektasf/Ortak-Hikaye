@@ -59,6 +59,49 @@ Deno.serve(async (req: Request) => {
       if (error) throw error
     }
 
+    if (action === 'list_users') {
+      const [{ data: profiles, error: profilesError }, { data: restrictions, error: restrictionsError }, { data: stories, error: storiesError }, { data: posts, error: postsError }] = await Promise.all([
+        admin.from('profiles').select('id,display_name,role,access_granted,created_at').order('created_at', { ascending: false }),
+        admin.from('user_restrictions').select('user_id,expires_at,reason'),
+        admin.from('stories').select('owner_id'),
+        admin.from('author_posts').select('author_id'),
+      ])
+      if (profilesError) throw profilesError
+      if (restrictionsError) throw restrictionsError
+      if (storiesError) throw storiesError
+      if (postsError) throw postsError
+
+      const authUsers = []
+      for (let page = 1; ; page += 1) {
+        const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 })
+        if (error) throw error
+        authUsers.push(...(data.users || []))
+        if (!data.users || data.users.length < 1000) break
+      }
+      const authById = new Map(authUsers.map((item: { id: string }) => [item.id, item]))
+      const restrictionById = new Map((restrictions || []).map((item: { user_id: string }) => [item.user_id, item]))
+      const storyCounts = new Map<string, number>()
+      const postCounts = new Map<string, number>()
+      for (const item of stories || []) storyCounts.set(item.owner_id, (storyCounts.get(item.owner_id) || 0) + 1)
+      for (const item of posts || []) postCounts.set(item.author_id, (postCounts.get(item.author_id) || 0) + 1)
+      const users = (profiles || []).map((profile: { id: string; display_name: string; role: string; access_granted: boolean; created_at: string }) => {
+        const authUser = authById.get(profile.id)
+        const restriction = restrictionById.get(profile.id)
+        const expiresAt = restriction?.expires_at || null
+        return {
+          ...profile,
+          email: authUser?.email || null,
+          is_anonymous: authUser?.is_anonymous ?? false,
+          restriction_expires_at: expiresAt,
+          restriction_reason: restriction?.reason || '',
+          is_restricted: Boolean(restriction && (!expiresAt || new Date(expiresAt).getTime() > Date.now())),
+          stories_count: storyCounts.get(profile.id) || 0,
+          posts_count: postCounts.get(profile.id) || 0,
+        }
+      })
+      return json({ ok: true, users })
+    }
+
     if (action === 'restrict_user') {
       if (!targetUserId || targetUserId === actor.id) return fail('Kendini kısıtlayamazsın.')
       if (!reason) return fail('Kısıtlama nedeni yazmalısın.')

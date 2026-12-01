@@ -44,5 +44,5 @@ export default function AdminPage({
             <div className="admin-panel-heading"><div><span className="eyebrow">DENETİM İZİ</span><h2>Son yönetim işlemleri</h2></div><span>Son 30 kayıt</span></div>
             {adminAudit.length ? <div className="admin-audit-list">{adminAudit.map(item=><article key={item.id}><span className="admin-audit-action">{({restrict_user:'Kullanıcı kısıtlandı',unrestrict_user:'Kısıtlama kaldırıldı',delete_post:'Paylaşım kaldırıldı',delete_comment:'Yorum kaldırıldı',delete_user:'Hesap silindi'})[item.action] || item.action}</span><time>{new Date(item.created_at).toLocaleString('tr-TR')}</time><small>{item.reason || 'Gerekçe belirtilmedi'}{item.target_user_id ? ' · '+item.target_user_id.slice(0,8) : ''}</small></article>)}</div> : <p className="admin-empty">Henüz yönetim işlemi kaydedilmedi.</p>}
           </section>
-        </section></section>;
+        </section>;
 }

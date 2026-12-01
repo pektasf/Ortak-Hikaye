@@ -43,11 +43,11 @@ create policy "Authors can view blogs"
   on public.author_blogs for select to authenticated using (true);
 create policy "Authors can create their blog"
   on public.author_blogs for insert to authenticated
-  with check ((select auth.uid()) = author_id);
+  with check ((select auth.uid()) = author_id and not private.is_user_restricted((select auth.uid())));
 create policy "Authors can update their blog"
   on public.author_blogs for update to authenticated
-  using ((select auth.uid()) = author_id)
-  with check ((select auth.uid()) = author_id);
+  using ((select auth.uid()) = author_id and not private.is_user_restricted((select auth.uid())))
+  with check ((select auth.uid()) = author_id and not private.is_user_restricted((select auth.uid())));
 create policy "Authors can delete their blog"
   on public.author_blogs for delete to authenticated
   using ((select auth.uid()) = author_id);
@@ -63,6 +63,7 @@ create policy "Authors can create articles in their own blog"
       select 1 from public.author_blogs b
       where b.id = blog_id and b.author_id = (select auth.uid())
     )
+    and not private.is_user_restricted((select auth.uid()))
   );
 create policy "Authors can update their own articles"
   on public.author_blog_posts for update to authenticated

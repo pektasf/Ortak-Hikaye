@@ -863,19 +863,32 @@ export default function App() {
   async function signIn(event) {
     event.preventDefault();
     const storyInvite = window.localStorage.getItem('ortak_roman_story_invite');
+    const wordGameInvite = window.localStorage.getItem('ortak_roman_word_game_invite');
     const bootstrap = window.localStorage.getItem('ortak_roman_bootstrap') === '1';
+    const inviteAllowsSignup = Boolean(storyInvite || wordGameInvite || bootstrap);
     const normalizedEmail = email.trim().toLowerCase();
     if (!normalizedEmail) { setNotice('Devam etmek için e-posta adresini yazmalısın.'); return; }
     setBusy(true);
     const redirect = new URL(window.location.origin + window.location.pathname);
     if (storyInvite) redirect.searchParams.set('story_invite', storyInvite);
+    if (wordGameInvite) redirect.searchParams.set('word_invite', wordGameInvite);
     if (bootstrap) redirect.searchParams.set('setup', '1');
     const { error } = await supabase.auth.signInWithOtp({
       email: normalizedEmail,
-      options: { emailRedirectTo: redirect.toString(), shouldCreateUser: Boolean(storyInvite), data: storyInvite ? { name: name.trim() || 'Yazar' } : undefined }
+      options: { emailRedirectTo: redirect.toString(), shouldCreateUser: inviteAllowsSignup, data: inviteAllowsSignup ? { name: name.trim() || 'Yazar' } : undefined }
     });
-    if (error) setNotice('Giriş bağlantısı gönderilemedi: ' + error.message);
-    else setNotice(storyInvite ? 'Hikâye davetiyle hesabını doğrulaman için giriş bağlantısı e-posta adresine gönderildi. Bağlantıyı başka bir cihazda açsan da davetin korunur.' : 'Hesabına giriş bağlantısı e-posta adresine gönderildi. Bağlantıyı açtığında aynı hesabın ve hikâyelerin yüklenecek.');
+    if (error) {
+      const message = error.message || '';
+      setNotice(message.includes('Signups not allowed for otp')
+        ? (inviteAllowsSignup
+          ? 'Yeni hesap oluşturulamadı. Supabase Auth ayarlarında yeni kullanıcı kaydına izin verildiğini kontrol et.'
+          : 'Bu e-posta ile kayıtlı bir hesap bulunamadı. Yeni hesap açmak için geçerli hikâye veya oyun davet bağlantısını kullanmalısın.')
+        : 'Giriş bağlantısı gönderilemedi: ' + message);
+    } else setNotice(storyInvite
+      ? 'Hikâye davetiyle giriş bağlantısı e-posta adresine gönderildi. Bağlantıyı başka cihazda açsan da davetin korunur.'
+      : wordGameInvite
+        ? 'Oyun davetiyle giriş bağlantısı e-posta adresine gönderildi. Bağlantıyı başka cihazda açsan da oyun davetin korunur.'
+        : 'Hesabına giriş bağlantısı e-posta adresine gönderildi. Bağlantıyı açtığında aynı hesabın ve hikâyelerin yüklenecek.');
     setBusy(false);
   }
 

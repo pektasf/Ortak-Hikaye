@@ -18,7 +18,8 @@ import '../../styles/atelier-reference.css';
 import '../../styles/admin-moderation.css';
 import { findReaderAuthorBlock, findReaderParagraphOffset, getReaderParagraphCredits } from './reader-attribution.js';
 import { normalizeWriterPaste } from './writer-input.js';
-import { buildNavigationHash, parseNavigationHash, resolveInitialNavigation } from './navigation-state.js';
+import { parseNavigationHash, resolveInitialNavigation } from './navigation-state.js';
+import { useAppNavigation } from './use-app-navigation.js';
 import WordChainRoom from './WordChainRoom.jsx';
 import HangmanRoom from './HangmanRoom.jsx';
 import { readWriterCanvasBlocks, validateWriterBlockOwnership, mergeProtectedBlocksForDraft } from './writer-blocks.js';
@@ -277,37 +278,20 @@ export default function App() {
       return initial.view;
     } catch { return 'home'; }
   });
-  const setView = useCallback((nextView) => {
-    setViewState(nextView);
-    const nextHash = buildNavigationHash(nextView, { storyId: activeStoryId, chapterId: activeChapterId, profileId: publicProfileId });
-    if (!nextHash || window.location.hash === nextHash) return;
-    const nextUrl = window.location.pathname + window.location.search + nextHash;
-    window.history.pushState({ ...(window.history.state || {}), ortakRomanNavigation: true }, '', nextUrl);
-  }, [activeStoryId, activeChapterId, publicProfileId]);
+  const setView = useAppNavigation({
+    view,
+    setViewState,
+    activeStoryId,
+    setActiveStoryId,
+    activeChapterId,
+    setActiveChapterId,
+    publicProfileId,
+    setPublicProfileId,
+  });
   const [navOpen, setNavOpen] = useState(false);
   const [theme, setTheme] = useState(() => { try { return window.localStorage.getItem('ortak_roman_theme') === 'dark' ? 'dark' : 'light'; } catch { return 'light'; } });
   const consumeWordGameInvite = useCallback(() => { setWordGameInviteCode(''); try { window.localStorage.removeItem('ortak_roman_word_game_invite'); } catch {} }, []);
   const consumeHangmanInvite = useCallback(() => { setHangmanInviteCode(''); try { window.localStorage.removeItem('ortak_roman_hangman_invite'); } catch {} }, []);
-
-  useEffect(() => {
-    const syncFromHistory = () => {
-      const route = parseNavigationHash(window.location.hash);
-      const next = route || { view: 'home', storyId: '', chapterId: '', profileId: '' };
-      setViewState(next.view);
-      setActiveStoryId(next.storyId);
-      setActiveChapterId(next.chapterId);
-      setPublicProfileId(next.profileId || null);
-    };
-    window.addEventListener('popstate', syncFromHistory);
-    return () => window.removeEventListener('popstate', syncFromHistory);
-  }, []);
-
-  useEffect(() => {
-    const nextHash = buildNavigationHash(view, { storyId: activeStoryId, chapterId: activeChapterId, profileId: publicProfileId });
-    if (!nextHash || window.location.hash === nextHash) return;
-    const nextUrl = window.location.pathname + window.location.search + nextHash;
-    window.history.replaceState({ ...(window.history.state || {}), ortakRomanNavigation: true }, '', nextUrl);
-  }, [view, activeStoryId, activeChapterId, publicProfileId]);
 
   useEffect(() => { setNavOpen(false); }, [view]);
   useEffect(() => { if (view === 'feed' && session?.user?.id) loadAuthorPosts(null); }, [view, session?.user?.id]);

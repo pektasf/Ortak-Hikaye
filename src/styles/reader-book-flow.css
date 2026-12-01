@@ -181,3 +181,12 @@
 
 /* Keep the reader anchored in the viewport while the cover is replaced by book content. */
 .reader-page,.reader-book{overflow-anchor:none}
+
+
+.reader-topline-actions{display:flex;align-items:center;justify-content:flex-end;gap:12px;min-width:0}
+.reader-pdf-download{color:#9b6848!important;font-weight:700!important}
+.reader-pdf-download:disabled{opacity:.5;cursor:wait}
+@media(max-width:640px){
+  .reader-topline-actions{gap:6px}
+  .reader-pdf-download{font-size:9px!important}
+}

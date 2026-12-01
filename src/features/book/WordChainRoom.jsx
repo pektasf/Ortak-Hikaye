@@ -2,18 +2,17 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase/client.js';
 import './word-chain-room.css';
 
-const MIN_GAME_SECONDS = 30;
-const MAX_GAME_SECONDS = 1800;
-const MIN_SLOT_MS = 3000;
-const MAX_PLAYERS = 600;
+const MAX_PLAYERS = 50;
+const MIN_TURN_SECONDS = 3;
+const MAX_TURN_SECONDS = 300;
 
 export default function WordChainRoom({ userId, onBack }) {
   const [roomId, setRoomId] = useState('');
-  const [roomCode, setRoomCode] = useState('');
   const [roomState, setRoomState] = useState(null);
   const [title, setTitle] = useState('Canlı Kelime Zinciri');
-  const [duration, setDuration] = useState(60);
-  const [wordsPerPlayer, setWordsPerPlayer] = useState(4);
+  const [seedWord, setSeedWord] = useState('elma');
+  const [turnDuration, setTurnDuration] = useState('10');
+  const [unlimitedTurn, setUnlimitedTurn] = useState(false);
   const [playerLimit, setPlayerLimit] = useState(4);
   const [points, setPoints] = useState(10);
   const [uniqueWords, setUniqueWords] = useState(true);
@@ -24,35 +23,32 @@ export default function WordChainRoom({ userId, onBack }) {
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(Date.now());
 
-  const players = roomState?.players || [];
   const room = roomState?.room || null;
+  const players = roomState?.players || [];
+  const entries = roomState?.entries || [];
   const playerCount = players.length;
-  const totalSlots = playerCount * Number(wordsPerPlayer || room?.words_per_player || 1);
-  const slotMs = roomState?.slot_duration_ms ?? (playerCount && room
-    ? room.total_duration_seconds * 1000 / (playerCount * room.words_per_player) : 0);
-  const maxPlayersByTime = Math.min(MAX_PLAYERS, Math.floor((Number(duration) * 1000) / (MIN_SLOT_MS * Number(wordsPerPlayer || 1))));
-  const maxWordsByTime = playerCount ? Math.floor((Number(duration) * 1000) / (MIN_SLOT_MS * playerCount)) : Math.floor((Number(duration) * 1000) / (MIN_SLOT_MS * 2));
-  const activePlayer = players.find(player => player.user_id === roomState?.active_player_id);
+  const activePlayer = players.find(player => player.position === roomState?.current_turn_position);
   const isModerator = room?.moderator_id === userId;
   const isMyTurn = roomState?.active_player_id === userId && room?.status === 'running';
-  const remainingMs = room?.status === 'running' && room?.current_deadline_at
-    ? Math.max(0, new Date(room.current_deadline_at).getTime() - now)
-    : room?.status === 'paused' ? Number(room.paused_remaining_ms || 0) : 0;
+  const deadline = room?.turn_deadline_at ? new Date(room.turn_deadline_at).getTime() : null;
+  const remainingMs = room?.status === 'running' && deadline
+    ? Math.max(0, deadline - now)
+    : room?.status === 'paused' && room?.turn_paused_remaining_ms != null
+      ? Number(room.turn_paused_remaining_ms) : null;
+  const currentWord = roomState?.chain_current_word || room?.chain_seed_word || '';
+  const nextLetter = roomState?.chain_next_letter || currentWord.slice(-1).toLocaleLowerCase('tr-TR');
+  const myTurnWords = entries.filter(entry => entry.turn_number === ((Number(roomState?.current_round || 1) - 1) * playerCount + Number(roomState?.current_turn_position || 1)) && entry.player_id === userId).length;
 
   const refresh = useCallback(async (id = roomId) => {
     if (!id) return;
     const { data, error } = await supabase.rpc('get_word_chain_room_status', { p_room_id: id });
     if (error) { setNotice(error.message); return; }
     setRoomState(data);
-    setRoomCode(data?.room?.invite_code || '');
-    setDuration(data?.room?.total_duration_seconds || 60);
-    setWordsPerPlayer(data?.room?.words_per_player || 1);
-    setPlayerLimit(data?.room?.max_players || 4);
   }, [roomId]);
 
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 100);
-    return () => window.clearInterval(timer);
+    const ticker = window.setInterval(() => setNow(Date.now()), 100);
+    return () => window.clearInterval(ticker);
   }, []);
 
   useEffect(() => {
@@ -67,123 +63,240 @@ export default function WordChainRoom({ userId, onBack }) {
     return () => { window.clearInterval(poll); supabase.removeChannel(channel); };
   }, [roomId, refresh]);
 
-  const run = async (label, fn) => {
-    setBusy(true); setNotice('');
+  const run = async (label, action) => {
+    setBusy(true);
+    setNotice('');
     try {
-      const result = await fn();
-      if (result?.error) throw result.error;
-      if (result?.data) {
-        const id = typeof result.data === 'string' ? result.data : result.data.room_id;
-        if (id) setRoomId(id);
-      }
-      if (roomId) await refresh(roomId);
-    } catch (error) { setNotice(error.message || label + ' işlemi tamamlanamadı.'); }
-    finally { setBusy(false); }
+      const { error } = await action();
+      if (error) throw error;
+      await refresh(roomId);
+    } catch (error) {
+      setNotice(error.message || label + ' işlemi tamamlanamadı.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   const createRoom = async event => {
     event.preventDefault();
-    const seconds = Number(duration), perPlayer = Number(wordsPerPlayer);
-    if (!Number.isInteger(seconds) || seconds < MIN_GAME_SECONDS || seconds > MAX_GAME_SECONDS) {
-      setNotice('Oyun süresi 30 saniye ile 30 dakika arasında olmalı.'); return;
+    const count = Number(playerLimit);
+    const score = Number(points);
+    const duration = unlimitedTurn ? null : Number(turnDuration);
+    const cleanSeed = seedWord.trim();
+    if (!Number.isInteger(count) || count < 2 || count > MAX_PLAYERS) {
+      setNotice('Oyuncu sayısı 2–50 arasında olmalı.'); return;
     }
-    if (!Number.isInteger(perPlayer) || perPlayer < 1 || perPlayer > 500) {
-      setNotice('Oyuncu başına kelime sayısı 1–500 arasında olmalı.'); return;
+    if (!cleanSeed || cleanSeed.length > 40 || !/^\\p{L}+$/u.test(cleanSeed)) {
+      setNotice('Başlangıç kelimesi yalnızca harflerden oluşan tek bir kelime olmalı.'); return;
     }
-    const requestedPlayers = Number(playerLimit);
-    const allowedPlayers = Math.floor((seconds * 1000) / (MIN_SLOT_MS * perPlayer));
-    if (!Number.isInteger(requestedPlayers) || requestedPlayers < 2 || requestedPlayers > allowedPlayers) {
-      setNotice(`Oyuncu sayısı 2–${allowedPlayers} arasında olmalı. Bu ayarda her kelime için en az 3 saniye gerekir.`); return;
+    if (duration !== null && (!Number.isInteger(duration) || duration < MIN_TURN_SECONDS || duration > MAX_TURN_SECONDS)) {
+      setNotice('Tur süresi 3–300 saniye arasında olmalı veya süresiz seçilmeli.'); return;
     }
-    setBusy(true); setNotice('');
+    if (!Number.isInteger(score) || score < 0 || score > 1000) {
+      setNotice('Kelime puanı 0–1000 arasında olmalı.'); return;
+    }
+
+    setBusy(true);
+    setNotice('');
     const { data, error } = await supabase.rpc('create_word_chain_room', {
-      p_title: title, p_total_duration_seconds: seconds, p_words_per_player: perPlayer,
-      p_points_per_word: Number(points), p_require_unique_words: uniqueWords, p_rules: rules,
-      p_max_players: requestedPlayers
+      p_title: title,
+      p_max_players: count,
+      p_chain_seed_word: cleanSeed,
+      p_turn_duration_seconds: duration,
+      p_points_per_word: score,
+      p_require_unique_words: uniqueWords,
+      p_rules: rules
     });
     setBusy(false);
     if (error) setNotice(error.message);
-    else setRoomId(data.room_id);
+    else if (data?.room_id) setRoomId(data.room_id);
   };
 
   const joinRoom = async event => {
-    event.preventDefault(); setBusy(true); setNotice('');
+    event.preventDefault();
+    setBusy(true);
+    setNotice('');
     const { data, error } = await supabase.rpc('join_word_chain_room', { p_invite_code: joinCode.trim() });
     setBusy(false);
-    if (error) setNotice(error.message); else setRoomId(data);
+    if (error) setNotice(error.message);
+    else setRoomId(data);
   };
 
   const submitWord = async event => {
     event.preventDefault();
-    if (!word.trim()) return;
+    if (!word.trim() || !isMyTurn) return;
     setBusy(true);
-    const { error } = await supabase.rpc('submit_word_chain_room_word', { p_room_id: roomId, p_word: word.trim() });
+    setNotice('');
+    const { error } = await supabase.rpc('submit_word_chain_room_word', {
+      p_room_id: roomId,
+      p_word: word.trim()
+    });
     setBusy(false);
     if (error) setNotice(error.message);
-    else { setWord(''); setNotice('Kelimen kaydedildi.'); await refresh(roomId); }
+    else {
+      setWord('');
+      setNotice('Kelime zincire eklendi. Sıran devam ediyor; yeni kelime yazabilirsin.');
+      await refresh(roomId);
+    }
   };
 
-  const deadlineSeconds = room?.status === 'running' && roomState?.total_slots
-    ? Math.ceil(remainingMs / 1000) : 0;
-  const currentSlot = room?.current_slot || 0;
-  const currentWordIndex = roomState?.active_player_id
-    ? (roomState.entries || []).filter(entry => entry.player_id === roomState.active_player_id).length + 1 : 0;
+  const finishTurn = () => run('Turu bitir', () =>
+    supabase.rpc('finish_word_chain_room_turn', { p_room_id: roomId })
+  );
 
-  if (!room) return <section className="word-room-page">
-    <div className="word-room-heading"><button type="button" className="text-button" onClick={onBack}>← Geri dön</button><span className="eyebrow">CANLI OYUN MODU</span><h1>Kelime Zinciri</h1><p>Kitaplardan ve bölümlerden bağımsız, aynı odada gerçek zamanlı kelime oyunu.</p></div>
-    <div className="word-room-lobby-grid">
-      <form className="word-room-card word-room-create" onSubmit={createRoom}>
-        <div className="word-room-card-heading"><span className="eyebrow">YENİ ODA</span><h2>Oyunun kurallarını belirle.</h2><p>Oda ayarlarını yap, oyuncu sayısını seç ve davet kodunu oluştur.</p></div>
-        <section className="word-room-form-section"><div className="word-room-form-section-title"><span>01</span><div><h3>Oyun bilgileri</h3><p>Oyunun adı ve toplam süresi</p></div></div>
-        <label>Oda adı<input value={title} maxLength={100} onChange={e=>setTitle(e.target.value)}/></label>
-        <div className="word-room-form-grid">
-          <label>Toplam oyun süresi (sn)<input type="number" min={MIN_GAME_SECONDS} max={MAX_GAME_SECONDS} step="1" value={duration} onChange={e=>setDuration(e.target.value)}/><small>30–1800 saniye (30 dakika)</small></label>
-          <label>Oyuncu sayısı<input type="number" min="2" max={Math.max(2,maxPlayersByTime)} step="1" value={playerLimit} onChange={e=>setPlayerLimit(e.target.value)}/><small>Bu oyun için 2–{maxPlayersByTime} oyuncu seçebilirsin. Oda bu sayıya ulaştığında başlatılabilir.</small></label>
-          <label>Oyuncu başına kelime<input type="number" min="1" max="500" value={wordsPerPlayer} onChange={e=>setWordsPerPlayer(e.target.value)}/><small>En az 1; süreye göre otomatik sınır: {Math.max(1,maxWordsByTime)}</small></label>
-        </div></section>
-        <section className="word-room-form-section"><div className="word-room-form-section-title"><span>02</span><div><h3>Skor ve kurallar</h3><p>Kelime puanı ve tekrar kullanımı</p></div></div>
-        <label>Doğru kelime puanı<input type="number" min="0" max="1000" value={points} onChange={e=>setPoints(e.target.value)}/></label>
-        <label className="word-room-check"><input type="checkbox" checked={uniqueWords} onChange={e=>setUniqueWords(e.target.checked)}/> Aynı kelime tekrar kullanılamasın</label>
-        <label>Oyun kuralları<textarea rows="3" maxLength="1000" value={rules} onChange={e=>setRules(e.target.value)} placeholder="Oyuncuların uyması gereken ek kurallar…"/></label></section>
-        <div className="word-room-math"><strong>Oyun süresi hesaplaması</strong><p>{duration} saniye ÷ ({playerLimit} oyuncu × {wordsPerPlayer} kelime) = <b>{(Number(duration)*1000/(Math.max(1,Number(playerLimit))*Math.max(1,Number(wordsPerPlayer)))/1000).toFixed(2)} saniye</b> / kelime. Her oyuncu tam {playerLimit} kişi olduğunda oyuna geçilir.</p></div>
-        <button className="button" disabled={busy}>{busy?'Oluşturuluyor…':'Oda oluştur ve davet et'}</button>
-      </form>
-      <form className="word-room-card word-room-join" onSubmit={joinRoom}>
-        <span className="word-room-join-icon" aria-hidden="true">↗</span><span className="eyebrow">DAVET KODU</span><h2>Bir oyuna katıl.</h2><p>Moderatörün paylaştığı altı karakterli kodu gir.</p>
-        <label>Oda kodu<input value={joinCode} maxLength="6" onChange={e=>setJoinCode(e.target.value.toUpperCase())} placeholder="ÖRN. A1B2C3"/></label>
-        <button className="button" disabled={busy || joinCode.trim().length!==6}>Odaya katıl</button>
-      </form>
-    </div>
-    {notice && <p className="word-room-notice" role="status">{notice}</p>}
-  </section>;
-
-  return <section className="word-room-page">
-    <div className="word-room-heading"><button type="button" className="text-button" onClick={()=>{setRoomId('');setRoomState(null);}}>← Oda listesine dön</button><span className="eyebrow">CANLI KELİME ZİNCİRİ · ODA {room.invite_code}</span><h1>{room.title}</h1><p>{room.status==='waiting'?'Oyuncular bekleniyor':room.status==='running'?'Oyun devam ediyor':room.status==='paused'?'Oyun duraklatıldı':'Oyun tamamlandı'}</p></div>
-    <div className="word-room-main-grid">
-      <div className="word-room-play">
-        <div className={'word-room-clock '+(isMyTurn?'is-my-turn':'')}>
-          <span>{room.status==='running'?'SIRADAKİ KELİME':'OYUN SAYACI'}</span><strong>{room.status==='running' ? (remainingMs/1000).toFixed(1) : room.status==='paused' ? (remainingMs/1000).toFixed(1) : room.status==='finished'?'00.0':'—'}</strong>
-          <small>{roomState?.active_player_name ? (isMyTurn?'Şimdi senin sıran':roomState.active_player_name+' yazıyor') : 'Oyuncular hazır olduğunda başlayın'}</small>
-        </div>
-        <div className="word-room-progress"><div><span>OYUN İLERLEMESİ</span><strong>{currentSlot} / {roomState.total_slots || (playerCount*room.words_per_player)} kelime turu</strong></div><i><b style={{width:((currentSlot/Math.max(1,roomState.total_slots))*100)+'%'}}/></i></div>
-        {room.status==='running' && <form className="word-room-submit" onSubmit={submitWord}>
-          <label htmlFor="word-room-word">{isMyTurn?'Süren dolmadan bir kelime yaz':'Sıra sende olduğunda kelime girebilirsin'}</label>
-          <div><input id="word-room-word" value={word} maxLength="40" onChange={e=>setWord(e.target.value)} disabled={!isMyTurn || busy} placeholder={isMyTurn?'Tek kelime…':'Sıranı bekle…'}/><button className="button" disabled={!isMyTurn || busy || !word.trim()}>Gönder</button></div>
-          <small>Bu kelime için kalan süre: {deadlineSeconds} saniye · {Math.floor(slotMs/100)/10} saniye / kelime</small>
-        </form>}
-        <div className="word-room-timeline"><div className="word-room-section-title"><h2>Kelime akışı</h2><span>{roomState.entries?.length || 0} / {roomState.total_slots || 0}</span></div>
-          {(roomState.entries || []).length ? <ol>{roomState.entries.map(entry=><li key={entry.slot_number} className={entry.word?'':'missed'}><span>{entry.slot_number}</span><div><strong>{entry.display_name}</strong><small>{entry.player_word_number}. kelime</small></div><b>{entry.word || 'Süre doldu · Kelime yok'}</b><em>+{entry.points}</em></li>)}</ol> : <p className="word-room-empty">Oyun başladığında kelimeler burada herkese aynı anda görünecek.</p>}
-        </div>
+  if (!room) return (
+    <section className="word-room-page">
+      <div className="word-room-heading">
+        <button type="button" className="text-button" onClick={onBack}>← Geri dön</button>
+        <span className="eyebrow">CANLI OYUN MODU</span>
+        <h1>Kelime Zinciri</h1>
+        <p>Bir kelimeyle başla, son harfi takip et ve süre bitene kadar zinciri uzat.</p>
       </div>
-      <aside className="word-room-sidebar">
-        <div className="word-room-card"><span className="eyebrow">DAVET BAĞLANTISI</span><h2>Oyuncu davet et</h2><div className="word-room-code">{room.invite_code}</div><button type="button" className="button light" onClick={()=>navigator.clipboard?.writeText(room.invite_code)}>Kodu kopyala</button><p>Oyuncu sayısı: {playerCount} / {room.max_players}</p>
-          <small>{playerCount===room.max_players?'Oda doldu · Oyun başlatılabilir.':`${room.max_players-playerCount} oyuncu daha bekleniyor.`}</small></div>
-        <div className="word-room-card"><span className="eyebrow">OYUNCULAR & PUANLAR</span><h2>Skor tablosu</h2><ol className="word-room-scores">{[...players].sort((a,b)=>b.score-a.score || a.position-b.position).map((player,index)=><li key={player.user_id}><span>{index+1}</span><strong>{player.display_name}{player.user_id===userId?' (sen)':''}</strong><b>{player.score}</b></li>)}</ol></div>
-        <div className="word-room-card word-room-settings"><span className="eyebrow">OYUN AYARLARI</span><p>{room.total_duration_seconds} saniye toplam süre · {room.words_per_player} kelime/oyuncu · {room.points_per_word} puan/kelime</p><p>Kelime başına süre: {Math.floor((room.total_duration_seconds*1000/Math.max(1,playerCount*room.words_per_player))/100)/10} saniye</p><p>{room.rules || 'Ek kural belirtilmedi.'}</p>
-          {isModerator && <div className="word-room-moderator-actions">{room.status==='waiting' && <button type="button" className="button" disabled={busy || playerCount!==room.max_players || slotMs<MIN_SLOT_MS} onClick={()=>run('Başlat',()=>supabase.rpc('start_word_chain_room',{p_room_id:roomId}))}>Oyunu başlat</button>}{room.status==='running' && <button type="button" className="button light" disabled={busy} onClick={()=>run('Duraklat',()=>supabase.rpc('pause_word_chain_room',{p_room_id:roomId}))}>Duraklat</button>}{room.status==='paused' && <button type="button" className="button" disabled={busy} onClick={()=>run('Sürdür',()=>supabase.rpc('resume_word_chain_room',{p_room_id:roomId}))}>Devam et</button>}{room.status!=='finished' && <button type="button" className="button light danger-button" disabled={busy} onClick={()=>run('Bitir',()=>supabase.rpc('end_word_chain_room',{p_room_id:roomId}))}>Oyunu bitir</button>}</div>}
+
+      <div className="word-room-lobby-grid">
+        <form className="word-room-card word-room-create" onSubmit={createRoom}>
+          <div className="word-room-card-heading">
+            <span className="eyebrow">YENİ ODA</span>
+            <h2>Oyunun kurallarını belirle.</h2>
+            <p>Oyuncu sayısını, tur süresini ve puanlamayı seç. Her oyuncu kendi turunda birden fazla kelime yazabilir.</p>
+          </div>
+
+          <section className="word-room-form-section">
+            <div className="word-room-form-section-title"><span>01</span><div><h3>Oyun bilgileri</h3><p>Oda adı ve zincirin başlangıcı</p></div></div>
+            <label>Oda adı<input value={title} maxLength={100} onChange={e => setTitle(e.target.value)} /></label>
+            <div className="word-room-form-grid">
+              <label>Başlangıç kelimesi<input value={seedWord} maxLength={40} onChange={e => setSeedWord(e.target.value)} placeholder="Örn. elma" /><small>İlk oyuncu bu kelimenin son harfiyle başlayan bir kelime yazar.</small></label>
+              <label>Oyuncu sayısı<input type="number" min="2" max={MAX_PLAYERS} step="1" value={playerLimit} onChange={e => setPlayerLimit(e.target.value)} /><small>Oyun bu sayıya ulaştığında başlatılabilir.</small></label>
+            </div>
+          </section>
+
+          <section className="word-room-form-section">
+            <div className="word-room-form-section-title"><span>02</span><div><h3>Tur süresi</h3><p>Her oyuncuya verilecek süre</p></div></div>
+            <label className="word-room-check"><input type="checkbox" checked={unlimitedTurn} onChange={e => setUnlimitedTurn(e.target.checked)} /> Süre sınırı olmasın</label>
+            {!unlimitedTurn && <label>Oyuncu başına tur süresi (saniye)<input type="number" min={MIN_TURN_SECONDS} max={MAX_TURN_SECONDS} step="1" value={turnDuration} onChange={e => setTurnDuration(e.target.value)} /><small>Her oyuncu bu süre içinde istediği kadar geçerli kelime yazabilir.</small></label>}
+            <div className="word-room-turn-preview">
+              <strong>{unlimitedTurn ? 'Süresiz tur' : turnDuration + ' saniyelik tur'}</strong>
+              <span>{unlimitedTurn ? 'Oyuncu, turunu bitir düğmesine basınca sıra geçer.' : 'Süre dolunca otomatik olarak sıradaki oyuncuya geçilir.'}</span>
+            </div>
+          </section>
+
+          <section className="word-room-form-section">
+            <div className="word-room-form-section-title"><span>03</span><div><h3>Skor ve kurallar</h3><p>Geçerli kelimelerin puanı</p></div></div>
+            <label>Her geçerli kelime kaç puan?<input type="number" min="0" max="1000" step="1" value={points} onChange={e => setPoints(e.target.value)} /></label>
+            <label className="word-room-check"><input type="checkbox" checked={uniqueWords} onChange={e => setUniqueWords(e.target.checked)} /> Aynı kelime tekrar kullanılamasın</label>
+            <label>Ek oyun kuralları<textarea rows="3" maxLength="1000" value={rules} onChange={e => setRules(e.target.value)} placeholder="Oyuncuların uyması gereken ek kurallar…" /></label>
+          </section>
+          <button className="button" disabled={busy}>{busy ? 'Oluşturuluyor…' : 'Odayı oluştur ve oyuncuları davet et'}</button>
+        </form>
+
+        <form className="word-room-card word-room-join" onSubmit={joinRoom}>
+          <span className="word-room-join-icon" aria-hidden="true">↗</span>
+          <span className="eyebrow">DAVET KODU</span>
+          <h2>Bir oyuna katıl.</h2>
+          <p>Moderatörün paylaştığı altı karakterli kodu gir.</p>
+          <label>Oda kodu<input value={joinCode} maxLength="6" onChange={e => setJoinCode(e.target.value.toUpperCase())} placeholder="ÖRN. A1B2C3" /></label>
+          <button className="button" disabled={busy || joinCode.trim().length !== 6}>Odaya katıl</button>
+        </form>
+      </div>
+      {notice && <p className="word-room-notice" role="status">{notice}</p>}
+    </section>
+  );
+
+  const statusLabel = room.status === 'waiting' ? 'Oyuncular bekleniyor'
+    : room.status === 'running' ? 'Oyun devam ediyor'
+      : room.status === 'paused' ? 'Oyun duraklatıldı' : 'Oyun tamamlandı';
+  const turnNumber = (Number(roomState.current_round || 1) - 1) * playerCount + Number(roomState.current_turn_position || 1);
+
+  return (
+    <section className="word-room-page">
+      <div className="word-room-heading">
+        <button type="button" className="text-button" onClick={() => { setRoomId(''); setRoomState(null); }}>← Oda ekranına dön</button>
+        <span className="eyebrow">CANLI KELİME ZİNCİRİ · {room.invite_code}</span>
+        <h1>{room.title}</h1>
+        <p>{statusLabel} · Tur {roomState.current_round || 1}</p>
+      </div>
+
+      <div className="word-room-main-grid">
+        <div className="word-room-play">
+          <div className="word-room-chain-current">
+            <span className="eyebrow">KELİME ZİNCİRİNİN SON HALKASI</span>
+            <strong>{currentWord}</strong>
+            <p>Sıradaki kelime <b>{nextLetter.toLocaleUpperCase('tr-TR')}</b> harfiyle başlamalı.</p>
+          </div>
+
+          <div className={'word-room-clock ' + (isMyTurn ? 'is-my-turn' : '')}>
+            <span>{room.status === 'running' ? 'AKTİF OYUNCU' : 'OYUN DURUMU'}</span>
+            <strong>{room.status === 'running' ? (remainingMs == null ? '∞' : (remainingMs / 1000).toFixed(1)) : room.status === 'paused' ? 'DURAKLATILDI' : room.status === 'finished' ? 'BİTTİ' : '—'}</strong>
+            <small>{room.status === 'running' ? (isMyTurn ? 'Şimdi senin sıran · istediğin kadar kelime yaz' : (activePlayer?.display_name || 'Sıradaki oyuncu') + ' oynuyor') : room.status === 'waiting' ? 'Oyuncular tamamlandığında moderatör başlatabilir' : statusLabel}</small>
+          </div>
+
+          {room.status === 'running' && (
+            <div className="word-room-submit-panel">
+              <div className="word-room-section-title"><h2>{isMyTurn ? 'Zinciri devam ettir' : 'Sıranı bekle'}</h2><span>{isMyTurn ? myTurnWords + ' kelime yazdın' : 'Tur ' + turnNumber}</span></div>
+              <form className="word-room-submit" onSubmit={submitWord}>
+                <label htmlFor="word-room-word">{isMyTurn ? 'Son harfle başlayan yeni kelime' : 'Sıra sende olduğunda kelime yazabilirsin'}</label>
+                <div>
+                  <input id="word-room-word" value={word} maxLength="40" onChange={e => setWord(e.target.value)} disabled={!isMyTurn || busy} placeholder={isMyTurn ? nextLetter.toLocaleUpperCase('tr-TR') + ' harfiyle başlayan kelime…' : 'Sıranı bekle…'} />
+                  <button className="button" disabled={!isMyTurn || busy || !word.trim()}>Kelimeyi ekle</button>
+                </div>
+                <small>{isMyTurn ? (remainingMs == null ? 'Süre sınırı yok · Hazır olduğunda turunu bitirebilirsin.' : 'Turunda birden fazla kelime yazabilirsin. Kalan süre: ' + Math.ceil(remainingMs / 1000) + ' saniye.') : 'Diğer oyuncuların kelimeleri anlık olarak burada görünür.'}</small>
+              </form>
+              {isMyTurn && <button type="button" className="button light word-room-end-turn" disabled={busy} onClick={finishTurn}>Turumu bitir ve sırayı geçir</button>}
+            </div>
+          )}
+
+          <div className="word-room-timeline">
+            <div className="word-room-section-title"><h2>Kelime akışı</h2><span>{entries.length} geçerli kelime</span></div>
+            {entries.length ? (
+              <ol>{entries.map(entry => (
+                <li key={entry.slot_number}>
+                  <span>{entry.slot_number}</span>
+                  <div><strong>{entry.display_name}</strong><small>Tur {entry.turn_number} · {entry.word_index_in_turn}. kelime</small></div>
+                  <b>{entry.word}</b>
+                  <em>+{entry.points}</em>
+                </li>
+              ))}</ol>
+            ) : <p className="word-room-empty">İlk oyuncu başlangıç kelimesinin son harfiyle yeni bir kelime yazdığında zincir burada başlayacak.</p>}
+          </div>
         </div>
-      </aside>
-    </div>
-    {notice && <p className="word-room-notice" role="status">{notice}</p>}
-  </section>;
+
+        <aside className="word-room-sidebar">
+          <div className="word-room-card">
+            <span className="eyebrow">DAVET KODU</span>
+            <h2>Oyuncuları davet et</h2>
+            <div className="word-room-code">{room.invite_code}</div>
+            <button type="button" className="button light" onClick={() => navigator.clipboard?.writeText(room.invite_code)}>Kodu kopyala</button>
+            <p>Oyuncular: {playerCount} / {room.max_players}</p>
+            <small>{playerCount === room.max_players ? 'Oda doldu · Oyun başlatılabilir.' : (room.max_players - playerCount) + ' oyuncu daha bekleniyor.'}</small>
+          </div>
+
+          <div className="word-room-card">
+            <span className="eyebrow">OYUNCULAR</span>
+            <h2>Skor tablosu</h2>
+            <ol className="word-room-scores">{[...players].sort((a, b) => b.score - a.score || a.position - b.position).map((player, index) => (
+              <li key={player.user_id} className={player.position === roomState.current_turn_position && room.status === 'running' ? 'is-active' : ''}>
+                <span>{index + 1}</span><strong>{player.display_name}{player.user_id === userId ? ' (sen)' : ''}{player.position === roomState.current_turn_position && room.status === 'running' ? ' · sırada' : ''}</strong><b>{player.score}</b>
+              </li>
+            ))}</ol>
+          </div>
+
+          <div className="word-room-card word-room-settings">
+            <span className="eyebrow">OYUN KURALLARI</span>
+            <p>Başlangıç kelimesi: <b>{room.chain_seed_word}</b></p>
+            <p>Tur süresi: <b>{room.turn_duration_seconds == null ? 'Süresiz' : room.turn_duration_seconds + ' saniye'}</b></p>
+            <p>Geçerli kelime: <b>{room.points_per_word} puan</b></p>
+            <p>{room.require_unique_words ? 'Kelimeler tekrar kullanılamaz.' : 'Tekrar eden kelimelere izin verilir.'}</p>
+            <p>{room.rules || 'Ek kural belirtilmedi.'}</p>
+            {isModerator && <div className="word-room-moderator-actions">
+              {room.status === 'waiting' && <button type="button" className="button" disabled={busy || playerCount !== room.max_players} onClick={() => run('Başlat', () => supabase.rpc('start_word_chain_room', { p_room_id: roomId }))}>Oyunu başlat</button>}
+              {room.status === 'running' && <button type="button" className="button light" disabled={busy} onClick={() => run('Duraklat', () => supabase.rpc('pause_word_chain_room', { p_room_id: roomId }))}>Oyunu duraklat</button>}
+              {room.status === 'paused' && <button type="button" className="button" disabled={busy} onClick={() => run('Sürdür', () => supabase.rpc('resume_word_chain_room', { p_room_id: roomId }))}>Oyuna devam et</button>}
+              {room.status !== 'finished' && <button type="button" className="button light danger-button" disabled={busy} onClick={() => run('Bitir', () => supabase.rpc('end_word_chain_room', { p_room_id: roomId }))}>Oyunu bitir</button>}
+            </div>}
+          </div>
+        </aside>
+      </div>
+      {notice && <p className="word-room-notice" role="status">{notice}</p>}
+    </section>
+  );
 }

@@ -45,15 +45,23 @@ alter table public.word_chain_rooms enable row level security;
 alter table public.word_chain_room_players enable row level security;
 alter table public.word_chain_room_entries enable row level security;
 
+create or replace function private.is_word_chain_room_member(p_room_id uuid)
+returns boolean language sql stable security definer set search_path=public,private as $
+  select exists(select 1 from public.word_chain_room_players p
+    where p.room_id=p_room_id and p.user_id=(select auth.uid()));
+$;
+revoke all on function private.is_word_chain_room_member(uuid) from public,anon;
+grant execute on function private.is_word_chain_room_member(uuid) to authenticated;
+
 drop policy if exists "Room members read rooms" on public.word_chain_rooms;
 create policy "Room members read rooms" on public.word_chain_rooms for select to authenticated
-using (exists (select 1 from public.word_chain_room_players p where p.room_id=id and p.user_id=(select auth.uid())));
+using (private.is_word_chain_room_member(id));
 drop policy if exists "Room members read players" on public.word_chain_room_players;
 create policy "Room members read players" on public.word_chain_room_players for select to authenticated
-using (exists (select 1 from public.word_chain_room_players p where p.room_id=room_id and p.user_id=(select auth.uid())));
+using (private.is_word_chain_room_member(room_id));
 drop policy if exists "Room members read entries" on public.word_chain_room_entries;
 create policy "Room members read entries" on public.word_chain_room_entries for select to authenticated
-using (exists (select 1 from public.word_chain_room_players p where p.room_id=room_id and p.user_id=(select auth.uid())));
+using (private.is_word_chain_room_member(room_id));
 
 grant select on public.word_chain_rooms, public.word_chain_room_players, public.word_chain_room_entries to authenticated;
 
@@ -274,7 +282,9 @@ begin
   if not found or v_room.moderator_id is distinct from auth.uid() then raise exception 'Oyunu yalnızca moderatör sürdürebilir.'; end if;
   if v_room.status<>'paused' then raise exception 'Oyun duraklatılmış değil.'; end if;
   update public.word_chain_rooms set status='running',
-    started_at=now()-make_interval(secs=>coalesce(paused_remaining_ms,0)/1000.0),
+    started_at=now()+make_interval(secs=>coalesce(paused_remaining_ms,0)/1000.0)
+      - make_interval(secs=>(total_duration_seconds::numeric*(current_slot+1) /
+        (select count(*)*words_per_player from public.word_chain_room_players where room_id=p_room_id))::double precision),
     current_deadline_at=now()+make_interval(secs=>coalesce(paused_remaining_ms,0)/1000.0),
     paused_remaining_ms=null,updated_at=now() where id=p_room_id;
 end;

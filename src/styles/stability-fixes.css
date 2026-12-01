@@ -17,7 +17,7 @@ html.dark { color-scheme: dark; }
 .workspace-settings{
   position:relative!important;
   z-index:0!important;
-  margin:clamp(16px,2vw,24px) 0 0!important;
+  margin:0 0 clamp(16px,2vw,24px)!important;
   scroll-margin-top:90px;
 }
 .settings-panel form{min-width:0}
@@ -56,7 +56,7 @@ button:disabled{cursor:not-allowed}
 }
 @media(max-width:600px){
   .workspace-content{width:calc(100% - 24px)!important}
-  .workspace-settings{margin-top:14px!important}
+  .workspace-settings{margin-top:0!important;margin-bottom:16px!important}
   .settings-panel form{gap:12px}
   .settings-actions{gap:12px}
   .chapter-read-preview{max-height:54vh;min-height:150px;padding:18px 15px}

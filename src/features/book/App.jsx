@@ -16,6 +16,7 @@ import '../../styles/reader-book-flow.css';
 import '../../styles/editorial-theme.css';
 import '../../styles/atelier-reference.css';
 import '../../styles/admin-moderation.css';
+import '../../styles/author-blogs.css';
 import { findReaderAuthorBlock, findReaderParagraphOffset, getReaderParagraphCredits } from './reader-attribution.js';
 import { normalizeWriterPaste } from './writer-input.js';
 import { readWriterCanvasBlocks, validateWriterBlockOwnership, mergeProtectedBlocksForDraft } from './writer-blocks.js';
@@ -233,6 +234,19 @@ export default function App() {
   const [adminLoading, setAdminLoading] = useState(false);
   const [adminBusy, setAdminBusy] = useState(false);
   const [adminReason, setAdminReason] = useState('');
+  const [authorBlog, setAuthorBlog] = useState(null);
+  const [blogPosts, setBlogPosts] = useState([]);
+  const [publicBlogPosts, setPublicBlogPosts] = useState([]);
+  const [selectedBlogPostId, setSelectedBlogPostId] = useState(null);
+  const [blogTitle, setBlogTitle] = useState('');
+  const [blogSlug, setBlogSlug] = useState('');
+  const [blogDescription, setBlogDescription] = useState('');
+  const [blogArticleTitle, setBlogArticleTitle] = useState('');
+  const [blogArticleSlug, setBlogArticleSlug] = useState('');
+  const [blogArticleExcerpt, setBlogArticleExcerpt] = useState('');
+  const [blogArticleContent, setBlogArticleContent] = useState('');
+  const [editingBlogPostId, setEditingBlogPostId] = useState(null);
+  const [blogBusy, setBlogBusy] = useState(false);
   const [profileBusy, setProfileBusy] = useState(false);
   const [discoverAuthors, setDiscoverAuthors] = useState([]);
   const [authorQuery, setAuthorQuery] = useState('');
@@ -250,6 +264,7 @@ export default function App() {
   useEffect(() => { setNavOpen(false); }, [view]);
   useEffect(() => { if (view === 'feed' && session?.user?.id) loadAuthorPosts(null); }, [view, session?.user?.id]);
   useEffect(() => { if (view === 'admin' && role === 'owner' && session?.user?.id) loadAdminData(); }, [view, role, session?.user?.id]);
+  useEffect(() => { if (view === 'blogs' && authorized && userId) loadPersonalBlog(); }, [view, authorized, userId]);
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     document.documentElement.classList.toggle('dark', theme === 'dark');
@@ -1095,6 +1110,61 @@ export default function App() {
     return data || [];
   }
 
+  async function loadPersonalBlog() {
+    if (!userId) return;
+    const [{data: blog, error: blogError},{data: publicPosts,error: publicError}] = await Promise.all([
+      supabase.from('author_blogs').select('*').eq('author_id',userId).maybeSingle(),
+      supabase.from('author_blog_posts').select('id,blog_id,author_id,title,slug,excerpt,content,published_at,created_at,updated_at,status,author_blogs(title,slug,description)').eq('status','published').order('published_at',{ascending:false}).limit(40)
+    ]);
+    if (blogError) { setNotice('Blog yüklenemedi: '+blogError.message); return; }
+    if (publicError) setNotice('Yayımlanmış yazılar yüklenemedi: '+publicError.message);
+    setAuthorBlog(blog || null); setBlogTitle(blog?.title || ''); setBlogSlug(blog?.slug || ''); setBlogDescription(blog?.description || '');
+    if (blog) {
+      const {data: posts,error} = await supabase.from('author_blog_posts').select('*').eq('blog_id',blog.id).order('updated_at',{ascending:false});
+      if (error) setNotice('Blog yazıların yüklenemedi: '+error.message); else setBlogPosts(posts || []);
+    } else setBlogPosts([]);
+    setPublicBlogPosts(publicPosts || []);
+  }
+
+  function makeBlogSlug(value) {
+    return String(value || '').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').replace(/ğ/g,'g').replace(/ü/g,'u').replace(/ş/g,'s').replace(/ö/g,'o').replace(/ç/g,'c').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,100);
+  }
+
+  async function saveAuthorBlog(event) {
+    event.preventDefault(); if (!userId || blogBusy) return;
+    const slug=makeBlogSlug(blogSlug || blogTitle); if (!slug || !blogTitle.trim()) { setNotice('Blog adı ve geçerli bir adres gerekli.'); return; }
+    setBlogBusy(true);
+    const payload={author_id:userId,title:blogTitle.trim(),slug,description:blogDescription.trim()};
+    const result=authorBlog ? await supabase.from('author_blogs').update(payload).eq('id',authorBlog.id).select().single() : await supabase.from('author_blogs').insert(payload).select().single();
+    if (result.error) setNotice('Blog kaydedilemedi: '+result.error.message); else {setAuthorBlog(result.data);setBlogSlug(result.data.slug);setNotice('Kişisel blogun kaydedildi.');}
+    setBlogBusy(false);
+  }
+
+  async function saveBlogArticle(event) {
+    event.preventDefault(); if (!authorBlog || !userId || blogBusy) return;
+    const title=blogArticleTitle.trim(),slug=makeBlogSlug(blogArticleSlug || title),content=blogArticleContent.trim();
+    if(title.length<2 || !slug || content.length<20){setNotice('Başlık, geçerli adres ve en az 20 karakterlik yazı gerekli.');return;}
+    setBlogBusy(true);
+    const payload={blog_id:authorBlog.id,author_id:userId,title,slug,excerpt:blogArticleExcerpt.trim(),content,updated_at:new Date().toISOString()};
+    const result=editingBlogPostId
+      ? await supabase.from('author_blog_posts').update(payload).eq('id',editingBlogPostId).select().single()
+      : await supabase.from('author_blog_posts').insert(payload).select().single();
+    if(result.error) setNotice('Yazı kaydedilemedi: '+result.error.message);
+    else {setNotice('Yazı taslak olarak kaydedildi.');setEditingBlogPostId(null);setBlogArticleTitle('');setBlogArticleSlug('');setBlogArticleExcerpt('');setBlogArticleContent('');await loadPersonalBlog();}
+    setBlogBusy(false);
+  }
+
+  async function publishBlogArticle(post, publish) {
+    const {error}=await supabase.from('author_blog_posts').update({status:publish?'published':'draft',published_at:publish?(post.published_at||new Date().toISOString()):null,updated_at:new Date().toISOString()}).eq('id',post.id);
+    if(error)setNotice('Yayın durumu değiştirilemedi: '+error.message);else {setNotice(publish?'Yazı yayımlandı.':'Yazı taslağa alındı.');await loadPersonalBlog();}
+  }
+
+  async function deleteBlogArticle(post) {
+    if(!window.confirm('“'+post.title+'” yazısını kalıcı olarak silmek istiyor musun?'))return;
+    const {error}=await supabase.from('author_blog_posts').delete().eq('id',post.id);
+    if(error)setNotice('Yazı silinemedi: '+error.message);else {setNotice('Yazı silindi.');await loadPersonalBlog();}
+  }
+
   async function loadAdminData() {
     if (role !== 'owner') return;
     setAdminLoading(true);
@@ -1765,7 +1835,7 @@ export default function App() {
   return <div className="app-shell">
     <a className="skip-link" href="#main-content">Ana içeriğe geç</a>
     <header className="topbar">
-      <a className="brand" href={window.location.pathname} aria-label="Ortak Roman ana sayfa"><span className="brand-mark" aria-hidden="true">✦</span> ORTAK <b>ROMAN</b></a>
+      <a className="brand" href={window.location.pathname} aria-label="Ortak Roman ana sayfa" onClick={event=>{event.preventDefault();setView('home');}}><span className="brand-mark" aria-hidden="true">✦</span> ORTAK <b>ROMAN</b></a>
       {session ? <>
         <button type="button" className={'nav-menu-toggle' + (navOpen ? ' is-open' : '')} aria-label={navOpen ? 'Menüyü kapat' : 'Menüyü aç'} aria-expanded={navOpen} aria-controls="app-primary-nav" onClick={() => setNavOpen(value => !value)}>
           <span aria-hidden="true">{navOpen ? '×' : '☰'}</span><small>{navOpen ? 'Kapat' : 'Menü'}</small>
@@ -1776,6 +1846,7 @@ export default function App() {
             <button type="button" className={'nav-link' + (view === 'workspace' ? ' active' : '')} aria-current={view === 'workspace' ? 'page' : undefined} onClick={() => setView('workspace')}><span aria-hidden="true">▤</span> Çalışma alanı</button>
             <button type="button" className={'nav-link' + (view === 'reader' ? ' active' : '')} aria-current={view === 'reader' ? 'page' : undefined} onClick={() => setView('reader')}><span aria-hidden="true">◫</span> Kitaplığı oku</button>
             <button type="button" className={'nav-link' + (view === 'feed' ? ' active' : '')} aria-current={view === 'feed' ? 'page' : undefined} onClick={() => setView('feed')}><span aria-hidden="true">▤</span> Akış</button>
+            <button type="button" className={'nav-link' + (view === 'blogs' ? ' active' : '')} aria-current={view === 'blogs' ? 'page' : undefined} onClick={() => setView('blogs')}><span aria-hidden="true">✎</span> Yazar Blogları</button>
             {role === 'owner' && <button type="button" className={'nav-link' + (view === 'admin' ? ' active' : '')} aria-current={view === 'admin' ? 'page' : undefined} onClick={() => setView('admin')}><span aria-hidden="true">⚙</span> Yönetim</button>}
             <button type="button" className={'nav-link' + (view === 'discover' ? ' active' : '')} aria-current={view === 'discover' ? 'page' : undefined} onClick={() => setView('discover')}><span aria-hidden="true">⌕</span> Yazarları keşfet</button>
           </div>
@@ -1820,7 +1891,17 @@ export default function App() {
           <div className="login-footnote"><span>◈</span> Şifresiz e-posta doğrulaması. Aynı e-posta ile tüm cihazlardan giriş yapabilirsin.</div>
         </section>
       </div> : <>
-        {view === 'admin' && role === 'owner' ? <section className="admin-page">
+        {view === 'blogs' ? <section className="blogs-page">
+          <header className="blogs-heading"><div><span className="eyebrow">KİŞİSEL YAZAR ALANI</span><h1>Kendi sayfan,<br/><em>kendi sesin.</em></h1><p>Ortak hikâyelerden ve topluluk akışından bağımsız, uzun soluklu yazılarını kendi blogunda oluştur. Taslaklarını sakla, hazır olduğunda yayımla.</p></div><span className="blog-brand-mark" aria-hidden="true">✎</span></header>
+          <div className="blogs-layout"><section className="blogs-panel"><h2>Blogunun kimliği</h2><p className="blogs-panel-intro">Kişisel blogun yazar profilinden ayrı bir yayın alanıdır. Başlığını ve adresini istediğin zaman değiştirebilirsin.</p>
+            <form className="blog-owner-card" onSubmit={saveAuthorBlog}><label>Blog adı<input required minLength={2} maxLength={100} value={blogTitle} onChange={event=>{setBlogTitle(event.target.value);if(!blogSlug)setBlogSlug(makeBlogSlug(event.target.value));}} placeholder="Örn. Birikmiş Cümleler"/></label><label>Blog adresi<small>ortak-roman /</small><input required maxLength={80} value={blogSlug} onChange={event=>setBlogSlug(makeBlogSlug(event.target.value))} placeholder="birikmis-cumleler"/></label><label>Kısa açıklama<textarea rows={3} maxLength={500} value={blogDescription} onChange={event=>setBlogDescription(event.target.value)} placeholder="Bu blogda neler yazacaksın?"/></label><button className="button" disabled={blogBusy || !blogTitle.trim()}>{blogBusy?'Kaydediliyor…':authorBlog?'Blog bilgilerini güncelle':'Blogumu oluştur'}</button></form>
+            <h2>Yazıların</h2><p className="blogs-panel-intro">Taslaklarını düzenle, yayımla veya yeniden taslağa al.</p>
+            {blogPosts.length ? <div className="blog-article-list">{blogPosts.map(post=><article className="blog-article-row" key={post.id}><div><h3>{post.title}</h3><p>{post.excerpt || post.content.slice(0,150)}</p><div className="blog-article-meta"><span className="blog-status">{post.status==='published'?'YAYINDA':'TASLAK'}</span><span>{new Date(post.updated_at).toLocaleDateString('tr-TR')}</span></div></div><div className="blog-article-actions"><button type="button" className="text-button" onClick={()=>{setEditingBlogPostId(post.id);setBlogArticleTitle(post.title);setBlogArticleSlug(post.slug);setBlogArticleExcerpt(post.excerpt||'');setBlogArticleContent(post.content);}}>Düzenle</button><button type="button" className="text-button" onClick={()=>publishBlogArticle(post,post.status!=='published')}>{post.status==='published'?'Taslağa al':'Yayımla'}</button><button type="button" className="text-button danger" onClick={()=>deleteBlogArticle(post)}>Sil</button></div></article>)}</div>:<div className="blog-empty">Henüz bir yazı oluşturmadın. İlk yazını sağdaki editörden hazırlayabilirsin.</div>}
+          </section><section className="blog-editor-panel"><span className="eyebrow">YAZI ATÖLYESİ</span><h2>{editingBlogPostId?'Yazını düzenle':'Yeni bir yazı başlat'}</h2><p className="blogs-panel-intro">Yazıların ortak roman bölümlerine veya akış gönderilerine dönüşmez; blogunda ayrı saklanır.</p>
+            <form onSubmit={saveBlogArticle}><label>Yazı başlığı<input required minLength={2} maxLength={160} value={blogArticleTitle} onChange={event=>{setBlogArticleTitle(event.target.value);if(!blogArticleSlug)setBlogArticleSlug(makeBlogSlug(event.target.value));}} placeholder="Yazının başlığı"/></label><label>Yazı adresi<input maxLength={100} value={blogArticleSlug} onChange={event=>setBlogArticleSlug(makeBlogSlug(event.target.value))} placeholder="yazi-basligi"/></label><label>Kısa giriş<textarea rows={2} maxLength={400} value={blogArticleExcerpt} onChange={event=>setBlogArticleExcerpt(event.target.value)} placeholder="Okura kısa bir ön bilgi…"/></label><label>Yazının tamamı<textarea required rows={14} maxLength={50000} value={blogArticleContent} onChange={event=>setBlogArticleContent(event.target.value)} placeholder="Düşüncelerini özgürce yaz…"/></label><small>{blogArticleContent.length.toLocaleString('tr-TR')} / 50.000 karakter · Önce taslak olarak kaydedilir</small><div className="blog-editor-actions"><button type="submit" className="button" disabled={!authorBlog||blogBusy||!blogArticleTitle.trim()||blogArticleContent.trim().length<20}>{blogBusy?'Kaydediliyor…':'Taslağı kaydet'}</button>{editingBlogPostId&&<button type="button" className="text-button" onClick={()=>{setEditingBlogPostId(null);setBlogArticleTitle('');setBlogArticleSlug('');setBlogArticleExcerpt('');setBlogArticleContent('');}}>Düzenlemeyi iptal et</button>}</div></form>
+          </section></div>
+          <section className="blogs-panel" style={{marginTop:24}}><h2>Yazarların bloglarından</h2><p className="blogs-panel-intro">Toplulukta yayımlanan kişisel yazılar.</p>{publicBlogPosts.length?<div className="blog-public-list">{publicBlogPosts.map(post=><article className="blog-public-card" key={post.id}><span className="eyebrow">KİŞİSEL BLOG · {post.author_blogs?.title || 'Yazar blogu'}</span><h3>{post.title}</h3><p>{post.excerpt || post.content.slice(0,180)}</p>{selectedBlogPostId===post.id && <div className="blog-article-full">{post.content}</div>}<div className="blog-article-meta"><span>{post.author_id===userId?'Sen':post.author_blogs?.title || 'Yazar blogu'}</span><span>{post.published_at?new Date(post.published_at).toLocaleDateString('tr-TR'):''}</span></div><button type="button" className="text-button" onClick={()=>setSelectedBlogPostId(current=>current===post.id?null:post.id)}>{selectedBlogPostId===post.id?'Yazıyı daralt':'Yazının tamamını oku →'}</button></article>)}</div>:<div className="blog-empty">Henüz yayımlanmış blog yazısı yok. İlk yazıyı sen yayımlayabilirsin.</div>}</section>
+        </section> : view === 'admin' && role === 'owner' ? <section className="admin-page">
           <header className="admin-page-heading">
             <div><span className="eyebrow">ORTAK ROMAN · YÖNETİM MERKEZİ</span><h1>Topluluğu yönet.</h1><p>Kullanıcı erişimini, paylaşımları ve moderasyon geçmişini buradan yönetebilirsin.</p></div>
             <button type="button" className="button light" onClick={loadAdminData} disabled={adminLoading}>{adminLoading ? 'Yenileniyor…' : '↻ Yenile'}</button>

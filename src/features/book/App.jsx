@@ -1821,7 +1821,7 @@ export default function App() {
             <button type="button" className={'nav-link' + (view === 'home' ? ' active' : '')} aria-current={view === 'home' ? 'page' : undefined} onClick={() => setView('home')}><span aria-hidden="true">⌂</span> Ana sayfa</button>
             <button type="button" className={'nav-link' + (view === 'workspace' ? ' active' : '')} aria-current={view === 'workspace' ? 'page' : undefined} onClick={() => setView('workspace')}><span aria-hidden="true">▤</span> Çalışma alanı</button>
             <button type="button" className={'nav-link' + (view === 'reader' ? ' active' : '')} aria-current={view === 'reader' ? 'page' : undefined} onClick={() => setView('reader')}><span aria-hidden="true">◫</span> Kitaplığı oku</button>
-            <button type="button" className={'nav-link' + (view === 'word-game' ? ' active' : '')} aria-current={view === 'word-game' ? 'page' : undefined} onClick={() => setView('word-game')}><span aria-hidden="true">↝</span> Kelime oyunu</button>
+            <button type="button" className={'nav-link' + (view === 'word-game' ? ' active' : '')} aria-current={view === 'word-game' ? 'page' : undefined} onClick={() => setView('word-game')}><span aria-hidden="true">↝</span> Canlı oyunlar</button>
             <button type="button" className={'nav-link' + (view === 'feed' ? ' active' : '')} aria-current={view === 'feed' ? 'page' : undefined} onClick={() => setView('feed')}><span aria-hidden="true">▤</span> Akış</button>
             {role === 'owner' && <button type="button" className={'nav-link' + (view === 'admin' ? ' active' : '')} aria-current={view === 'admin' ? 'page' : undefined} onClick={() => setView('admin')}><span aria-hidden="true">⚙</span> Yönetim</button>}
             <button type="button" className={'nav-link' + (view === 'discover' ? ' active' : '')} aria-current={view === 'discover' ? 'page' : undefined} onClick={() => setView('discover')}><span aria-hidden="true">⌕</span> Yazarları keşfet</button>
@@ -2539,7 +2539,7 @@ export default function App() {
                   <span className="workspace-mode-card-top"><span>02</span><span>AYRI SESLER</span></span><span className="workspace-mode-icon">◫</span><strong>Aynı tema, farklı hikâyeler</strong><p>Herkes aynı temadan kendi hikâyesini yazar. Katılımcılar birbirinden bağımsız anlatılar oluşturur.</p><span className="workspace-mode-cta">Bu türle başla <b>→</b></span>
                 </button>
                 <button type="button" className="workspace-mode-card" onClick={() => setView('word-game')}>
-                  <span className="workspace-mode-card-top"><span>03</span><span>SIRAYLA YAZIM</span></span><span className="workspace-mode-icon">↝</span><strong>Canlı kelime oyunu</strong><p>Hikâyeden bağımsız bir oyun odası kur. Oyuncu sayısını, süreyi ve kuralları belirle; herkes aynı canlı oyun ekranında sırayla kelime girsin.</p><span className="workspace-mode-cta">Oyun odası kur <b>→</b></span>
+                  <span className="workspace-mode-card-top"><span>03</span><span>SIRAYLA YAZIM</span></span><span className="workspace-mode-icon">↝</span><strong>Canlı oyunlar</strong><p>Kelime zinciri oynayın veya dört kişi ortak bir konuyu süreli turlarla hikâyeye dönüştürün.</p><span className="workspace-mode-cta">Oyun odası kur <b>→</b></span>
                 </button>
               </div>
               <div className="workspace-existing-hint"><span>Mevcut eserlerin soldaki kütüphanede.</span><span>Bir eseri açmak için adına tıklaman yeterli.</span></div>

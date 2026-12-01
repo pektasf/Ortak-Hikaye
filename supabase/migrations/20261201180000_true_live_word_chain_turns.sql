@@ -8,7 +8,7 @@ immutable
 set search_path=pg_catalog
 as $$
   select lower(translate(normalize(coalesce(p_word,''),NFC),'İIÇĞÖŞÜ','iıçğöşü'));
-$;
+$$;
 revoke all on function private.normalize_word_chain_word(text) from public,anon,authenticated;
 
 -- TDK dictionary cache: only the trusted Edge Function service role can access it.

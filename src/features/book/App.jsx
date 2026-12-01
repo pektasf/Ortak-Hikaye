@@ -19,6 +19,7 @@ import '../../styles/admin-moderation.css';
 import { findReaderAuthorBlock, findReaderParagraphOffset, getReaderParagraphCredits } from './reader-attribution.js';
 import { normalizeWriterPaste } from './writer-input.js';
 import WordChainRoom from './WordChainRoom.jsx';
+import HangmanRoom from './HangmanRoom.jsx';
 import { readWriterCanvasBlocks, validateWriterBlockOwnership, mergeProtectedBlocksForDraft } from './writer-blocks.js';
 
 function renderHighlightedText(content, blockId, highlights) {
@@ -151,6 +152,7 @@ export default function App() {
   const [session, setSession] = useState(null);
   const [authorized, setAuthorized] = useState(false);
   const [wordGameInviteCode, setWordGameInviteCode] = useState('');
+  const [hangmanInviteCode, setHangmanInviteCode] = useState('');
   const [role, setRole] = useState('writer');
   const [email, setEmail] = useState('');
   const [accountEmail, setAccountEmail] = useState('');
@@ -246,10 +248,11 @@ export default function App() {
   const [writingPresenceReady, setWritingPresenceReady] = useState(false);
   const [loadingChapterContent, setLoadingChapterContent] = useState(false);
   const [lockNotice, setLockNotice] = useState('');
-  const [view, setView] = useState(() => { try { const saved = window.localStorage.getItem('ortak_roman_view'); return window.localStorage.getItem('ortak_roman_word_game_invite') || window.localStorage.getItem('ortak_roman_word_game_room') ? 'word-game' : ['home','workspace','reader','discover','profile','feed','admin','word-game'].includes(saved) ? saved : 'home'; } catch { return 'home'; } });
+  const [view, setView] = useState(() => { try { const saved = window.localStorage.getItem('ortak_roman_view'); return window.localStorage.getItem('ortak_roman_hangman_invite') || window.localStorage.getItem('ortak_roman_hangman_room') ? 'hangman-game' : window.localStorage.getItem('ortak_roman_word_game_invite') || window.localStorage.getItem('ortak_roman_word_game_room') ? 'word-game' : ['home','workspace','reader','discover','profile','feed','admin','word-game','hangman-game'].includes(saved) ? saved : 'home'; } catch { return 'home'; } });
   const [navOpen, setNavOpen] = useState(false);
   const [theme, setTheme] = useState(() => { try { return window.localStorage.getItem('ortak_roman_theme') === 'dark' ? 'dark' : 'light'; } catch { return 'light'; } });
   const consumeWordGameInvite = useCallback(() => { setWordGameInviteCode(''); try { window.localStorage.removeItem('ortak_roman_word_game_invite'); } catch {} }, []);
+  const consumeHangmanInvite = useCallback(() => { setHangmanInviteCode(''); try { window.localStorage.removeItem('ortak_roman_hangman_invite'); } catch {} }, []);
   useEffect(() => { setNavOpen(false); }, [view]);
   useEffect(() => { if (view === 'feed' && session?.user?.id) loadAuthorPosts(null); }, [view, session?.user?.id]);
   useEffect(() => {
@@ -497,11 +500,14 @@ export default function App() {
     const storyInvite = params.get('story_invite');
     const setup = params.get('setup');
     const wordGameInvite = params.get('word_invite');
+    const hangmanInvite = params.get('hangman_invite');
     if (storyInvite) window.localStorage.setItem('ortak_roman_story_invite', storyInvite);
-    if (wordGameInvite) { window.localStorage.removeItem('ortak_roman_word_game_room'); window.localStorage.setItem('ortak_roman_word_game_invite', wordGameInvite.toUpperCase()); setWordGameInviteCode(wordGameInvite.toUpperCase()); setView('word-game'); }
+    if (hangmanInvite) { window.localStorage.removeItem('ortak_roman_hangman_room'); window.localStorage.setItem('ortak_roman_hangman_invite', hangmanInvite.toUpperCase()); setHangmanInviteCode(hangmanInvite.toUpperCase()); setView('hangman-game'); }
+    else if (window.localStorage.getItem('ortak_roman_hangman_room')) setView('hangman-game');
+    else if (wordGameInvite) { window.localStorage.removeItem('ortak_roman_word_game_room'); window.localStorage.setItem('ortak_roman_word_game_invite', wordGameInvite.toUpperCase()); setWordGameInviteCode(wordGameInvite.toUpperCase()); setView('word-game'); }
     else if (window.localStorage.getItem('ortak_roman_word_game_room')) setView('word-game');
     if (setup === '1') window.localStorage.setItem('ortak_roman_bootstrap', '1');
-    if (storyInvite || setup || wordGameInvite) window.history.replaceState({}, '', window.location.pathname);
+    if (storyInvite || setup || wordGameInvite || hangmanInvite) window.history.replaceState({}, '', window.location.pathname);
     if (!supabase) return;
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_, value) => setSession(value));
@@ -2178,7 +2184,7 @@ export default function App() {
             </article>)}</div>
             {!filteredAuthors.length && <div className="chapter-empty"><span>✦</span><h2>{discoverFilter === 'following' ? 'Henüz takip ettiğin bir yazar yok.' : 'Henüz eşleşen yazar yok.'}</h2><p>{discoverFilter === 'following' ? 'Tüm yazarlar sekmesinden kalemini beğendiğin kişileri takip edebilirsin.' : 'Başka bir isimle ara veya topluluğa yeni yazarlar davet et.'}</p></div>}
           </section>;
-        })() : view === 'word-game' ? <WordChainRoom userId={userId} initialInviteCode={wordGameInviteCode || window.localStorage.getItem('ortak_roman_word_game_invite') || ''} onInviteConsumed={consumeWordGameInvite} onBack={() => setView('home')} /> : view === 'reader' ? <section className={'reader-page' + (readerFocusMode ? ' reader-focus-mode' : '')}>
+        })() : view === 'word-game' ? <WordChainRoom userId={userId} initialInviteCode={wordGameInviteCode || window.localStorage.getItem('ortak_roman_word_game_invite') || ''} onInviteConsumed={consumeWordGameInvite} onOpenHangman={() => setView('hangman-game')} onBack={() => setView('home')} /> : view === 'hangman-game' ? <HangmanRoom userId={userId} initialInviteCode={hangmanInviteCode || window.localStorage.getItem('ortak_roman_hangman_invite') || ''} onInviteConsumed={consumeHangmanInvite} onBack={() => setView('word-game')} /> : view === 'reader' ? <section className={'reader-page' + (readerFocusMode ? ' reader-focus-mode' : '')}>
           <div className="reader-topline"><button className="text-button" onClick={() => setView('workspace')}>← Çalışma alanı</button><span className="eyebrow">ORTAK ROMAN · KİTAP OKUYUCU</span><button className="text-button" onClick={() => setView('home')}>Kitaplığıma dön</button></div>
           {readerCoverOpen && <div className="reader-toolbar">
             {stories.length > 1 && <label className="reader-select-field"><span>ESER</span><select value={activeStoryId} onChange={e=>{setActiveStoryId(e.target.value);setReadingIndex(0);setReaderPageIndex(0);}}>{stories.map(story=><option key={story.id} value={story.id}>{story.title}</option>)}</select></label>}

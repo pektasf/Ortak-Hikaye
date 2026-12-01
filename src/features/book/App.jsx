@@ -1113,7 +1113,7 @@ export default function App() {
     if (!userId) return;
     const [{data: blog, error: blogError},{data: publicPosts,error: publicError}] = await Promise.all([
       supabase.from('author_blogs').select('*').eq('author_id',userId).maybeSingle(),
-      supabase.from('author_blog_posts').select('id,blog_id,author_id,title,slug,excerpt,content,published_at,created_at,updated_at,status,author_blogs(title,slug,description,profiles:author_id(display_name))').eq('status','published').order('published_at',{ascending:false}).limit(40)
+      supabase.from('author_blog_posts').select('id,blog_id,author_id,title,slug,excerpt,content,published_at,created_at,updated_at,status,author_blogs(title,slug,description)').eq('status','published').order('published_at',{ascending:false}).limit(40)
     ]);
     if (blogError) { setNotice('Blog yüklenemedi: '+blogError.message); return; }
     if (publicError) setNotice('Yayımlanmış yazılar yüklenemedi: '+publicError.message);

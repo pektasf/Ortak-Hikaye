@@ -5,7 +5,8 @@ create table if not exists public.author_blogs (
   slug text not null unique check (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and char_length(slug) between 2 and 80),
   description text not null default '' check (char_length(description) <= 500),
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  constraint author_blogs_id_author_id_unique unique (id, author_id)
 );
 
 create table if not exists public.author_blog_posts (

@@ -11,6 +11,10 @@ alter table private.hangman_room_secrets
 alter table public.hangman_room_guesses
   drop constraint if exists hangman_room_guesses_room_round_letter_key;
 
+update public.hangman_rooms
+set turn_started_at=coalesce(turn_started_at,now()),turn_seconds=20
+where status='running';
+
 create table if not exists public.hangman_room_word_guesses (
   id bigint generated always as identity primary key,
   room_id uuid not null references public.hangman_rooms(id) on delete cascade,
@@ -272,7 +276,12 @@ begin
     select count(*)::integer into v_player_count
     from public.hangman_room_players where room_id=p_room_id;
 
-    if p_action='letter' and v_correct and coalesce(v_room.consecutive_guesses,0)=0 then
+    if p_action='joker' then
+      -- A joker reveals one position without consuming the player's turn.
+      update public.hangman_rooms
+      set wrong_guesses=v_wrong,turn_started_at=v_now
+      where id=p_room_id;
+    elsif p_action='letter' and v_correct and coalesce(v_room.consecutive_guesses,0)=0 then
       update public.hangman_rooms
       set wrong_guesses=v_wrong,consecutive_guesses=1,turn_started_at=v_now
       where id=p_room_id;
@@ -392,6 +401,7 @@ begin
         select upper(substr(v_secret.secret_word,pos,1)) as letter,count(*)::integer as remaining_count
         from generate_series(1,char_length(v_secret.secret_word)) as gs(pos)
         where not (pos=any(v_secret.guessed_positions))
+          and upper(substr(v_secret.secret_word,pos,1))=any(v_secret.guessed_letters)
         group by upper(substr(v_secret.secret_word,pos,1))
       ) remaining
     ),
@@ -405,8 +415,8 @@ begin
         'position',p.position,'score',p.score,
         'solved_words',(select count(*)::integer from private.hangman_room_round_history h where h.room_id=p_room_id and h.winner_id=p.user_id),
         'correct_letters',(select count(*)::integer from public.hangman_room_guesses g where g.room_id=p_room_id and g.player_id=p.user_id and g.is_correct),
-        'wrong_letters',(select count(*)::integer from public.hangman_room_guesses g where g.room_id=p_room_id and g.player_id=p.user_id and not g.is_correct),
-        'total_guesses',(select count(*)::integer from public.hangman_room_guesses g where g.room_id=p_room_id and g.player_id=p.user_id),
+        'wrong_letters',((select count(*)::integer from public.hangman_room_guesses g where g.room_id=p_room_id and g.player_id=p.user_id and not g.is_correct)+(select count(*)::integer from public.hangman_room_word_guesses wg where wg.room_id=p_room_id and wg.player_id=p.user_id and not wg.is_correct)),
+        'total_guesses',((select count(*)::integer from public.hangman_room_guesses g where g.room_id=p_room_id and g.player_id=p.user_id)+(select count(*)::integer from public.hangman_room_word_guesses wg where wg.room_id=p_room_id and wg.player_id=p.user_id)),
         'best_solve_seconds',(select min(h.duration_seconds) from private.hangman_room_round_history h where h.room_id=p_room_id and h.winner_id=p.user_id)
       ) order by p.position),'[]'::jsonb)
       from public.hangman_room_players p join public.profiles pr on pr.id=p.user_id

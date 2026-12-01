@@ -216,7 +216,7 @@ export default function WordChainRoom({ userId, onBack }) {
             <label className="word-room-check"><input type="checkbox" checked={uniqueWords} onChange={e => setUniqueWords(e.target.checked)} /> Aynı kelime tekrar kullanılamasın</label>
             <label>Ek oyun kuralları<textarea rows="3" maxLength="1000" value={rules} onChange={e => setRules(e.target.value)} placeholder="Oyuncuların uyması gereken ek kurallar…" /></label>
           </section>
-          <button className="button" disabled={busy}>{busy ? 'Oluşturuluyor…' : '{validating ? 'Sözlükte doğrulanıyor…' : 'Odayı oluştur ve oyuncuları davet et'}'}</button>
+          <button className="button" disabled={busy}>{busy ? 'Oluşturuluyor…' : validating ? 'Sözlükte doğrulanıyor…' : 'Odayı oluştur ve oyuncuları davet et'}</button>
         </form>
 
         <form className="word-room-card word-room-join" onSubmit={joinRoom}>

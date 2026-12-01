@@ -203,3 +203,135 @@
  .hangman-word-entry-heading{margin-bottom:4px}
  .hangman-round-reveal{padding:7px 10px;margin:3px auto}
 }
+
+
+/* Hangman refresh: spacious play surface, readable supporting panels and natural scrolling */
+.hangman-page:has(.hangman-room-layout){
+  height:auto!important;max-height:none!important;min-height:calc(100dvh - 90px);
+  overflow:visible!important;display:block!important;padding:clamp(18px,2.6vw,36px)!important;
+  box-sizing:border-box;
+}
+.hangman-live-heading{
+  display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;
+  align-items:center;gap:5px 18px;margin:0 0 18px!important;
+}
+.hangman-live-heading .eyebrow,.hangman-live-heading h1,.hangman-live-heading p{grid-column:1}
+.hangman-live-heading h1{font-size:clamp(1.7rem,3vw,2.45rem)!important;line-height:1.12;margin:0!important}
+.hangman-live-heading p{margin:0!important;font-size:.88rem}
+.hangman-exit-button{
+  grid-column:2;grid-row:1/4;align-self:center;min-height:42px;padding:0 17px;
+  border:1px solid var(--line,#ddd5c8);border-radius:12px;background:transparent;
+  color:var(--muted,#777);font:600 .84rem system-ui;cursor:pointer;transition:.18s ease;
+}
+.hangman-exit-button:hover{border-color:#a85b4d;background:#fbefec;color:#8f3f35}
+.hangman-exit-button:disabled{opacity:.5;cursor:wait}
+.hangman-game-progress{margin:0 0 18px!important;padding:13px 18px!important}
+.hangman-room-layout{
+  display:grid!important;grid-template-columns:minmax(0,1.35fr) minmax(320px,.8fr)!important;
+  gap:18px!important;align-items:start!important;
+}
+.hangman-board{
+  min-height:680px;overflow:visible!important;padding:clamp(22px,2.8vw,38px)!important;
+  display:flex;flex-direction:column;justify-content:flex-start;gap:14px;
+  border:1px solid var(--line,#e8e0d4);border-radius:22px;
+  box-shadow:0 12px 36px #3427190a;
+}
+.hangman-board-top{padding-bottom:13px;border-bottom:1px solid var(--line,#eee9e0)}
+.hangman-drawing{width:min(100%,290px)!important;height:230px!important;margin:4px auto!important}
+.hangman-word{margin:2px auto 8px!important;min-height:58px!important;line-height:1.35!important;font-size:clamp(1.8rem,4vw,2.7rem)!important;letter-spacing:.18em}
+.hangman-turn{margin:2px 0 0!important;padding:13px 16px!important;gap:14px}
+.hangman-alphabet{grid-template-columns:repeat(8,minmax(0,1fr))!important;gap:8px!important;max-width:700px!important;width:100%;margin:6px auto 2px!important}
+.hangman-alphabet button{max-height:none!important;min-height:46px;aspect-ratio:1.15;border-radius:12px!important;font-size:1rem;transition:transform .16s ease,background .16s ease,border-color .16s ease}
+.hangman-alphabet button:not(:disabled):hover{transform:translateY(-2px);border-color:var(--accent,#9c7048)}
+.hangman-actions{max-width:700px!important;width:100%;margin:8px auto 0!important;gap:12px!important}
+.hangman-word-entry{padding:13px 15px!important;border-radius:14px!important}
+.hangman-word-entry-heading strong{font-size:.95rem}
+.hangman-word-guess input{min-height:46px!important}
+.hangman-word-guess button,.hangman-joker{min-height:46px!important;padding:9px 15px!important;border-radius:10px!important}
+.hangman-guidance{margin:0!important;text-align:center;font-size:.78rem}
+.hangman-definition{max-width:700px!important;width:100%;box-sizing:border-box;margin:0 auto!important;padding:13px 16px!important}
+.hangman-round-reveal{max-width:700px!important;width:100%;box-sizing:border-box;margin:0 auto!important;padding:14px 17px!important}
+.hangman-side{
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  grid-template-rows:auto;gap:12px!important;overflow:visible!important;min-height:0!important;
+}
+.hangman-side .word-room-card{
+  min-width:0;min-height:0;max-height:none!important;overflow:visible!important;
+  padding:17px 18px!important;border:1px solid var(--line,#e8e0d4);border-radius:17px;
+  box-shadow:0 8px 24px #34271908;
+}
+.hangman-side>section:nth-child(1),.hangman-side>section:nth-child(2),.hangman-side>section:last-child{grid-column:1/-1}
+.hangman-ranking{margin-top:8px!important}
+.hangman-ranking li{padding:9px 7px!important}
+.hangman-round-history>ol{max-height:260px;overflow:auto}
+.hangman-side .button{min-height:40px!important}
+.hangman-side .word-room-code{font-size:1.6rem!important}
+.hangman-guess-list{max-height:220px;overflow:auto}
+.hangman-page:has(.hangman-room-layout)>.word-room-notice{
+  position:static!important;transform:none!important;max-width:none!important;margin:14px 0 0!important;
+}
+.hangman-scoreboard-page{max-width:1080px;margin:0 auto}
+.hangman-scoreboard-header{text-align:center;margin:24px auto 26px}
+.hangman-scoreboard-header h1{margin:7px 0;font:600 clamp(2rem,4vw,3rem)/1.1 Georgia,serif}
+.hangman-scoreboard-header p{color:var(--muted,#777);margin:0}
+.hangman-scoreboard-card{padding:clamp(20px,4vw,38px)!important;border-radius:22px}
+.hangman-scoreboard-title{display:grid;justify-items:center;gap:8px;text-align:center;margin-bottom:22px}
+.hangman-scoreboard-title>strong{font:600 clamp(1.35rem,3vw,2rem) Georgia,serif}
+.hangman-scoreboard-list{list-style:none;max-width:780px;margin:24px auto 0;padding:0}
+.hangman-scoreboard-list li{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:13px;align-items:center;padding:15px 12px;border-bottom:1px solid var(--line,#eee9e0)}
+.hangman-scoreboard-list li.is-me{background:var(--surface,#f7f5ef);border-radius:12px}
+.hangman-scoreboard-rank{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:var(--surface,#f7f5ef);font-weight:800}
+.hangman-scoreboard-list li>div{display:grid;gap:4px;min-width:0}
+.hangman-scoreboard-list li>div strong{overflow-wrap:anywhere}
+.hangman-scoreboard-list li>div small{font-size:.76rem;color:var(--muted,#777)}
+.hangman-scoreboard-list li>b{display:grid;justify-items:end;font:700 1.15rem Georgia,serif}
+.hangman-scoreboard-list li>b small{font:400 .68rem system-ui;color:var(--muted,#777)}
+.hangman-scoreboard-actions{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin:28px 0 0}
+.hangman-scoreboard-actions .button{min-width:190px;min-height:46px}
+.hangman-podium{max-width:780px;margin:0 auto 22px!important;align-items:end}
+.hangman-podium-place{min-height:130px;align-content:center}
+.hangman-podium-place.place-1{min-height:158px}
+@media(max-width:1050px){
+  .hangman-room-layout{grid-template-columns:minmax(0,1fr)!important}
+  .hangman-board{min-height:0}
+  .hangman-side{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@media(max-width:700px){
+  .hangman-page:has(.hangman-room-layout){padding:14px!important}
+  .hangman-live-heading{gap:5px 8px!important;margin-bottom:12px!important}
+  .hangman-live-heading h1{font-size:1.55rem!important}
+  .hangman-live-heading p{font-size:.72rem}
+  .hangman-exit-button{min-height:36px;padding:0 10px;font-size:.72rem}
+  .hangman-game-progress{padding:10px 12px!important;margin-bottom:12px!important}
+  .hangman-room-layout{gap:12px!important}
+  .hangman-board{padding:15px 12px!important;gap:12px;min-height:0}
+  .hangman-drawing{height:155px!important;width:min(100%,220px)!important}
+  .hangman-word{font-size:clamp(1.45rem,7vw,2rem)!important;min-height:42px!important;letter-spacing:.12em}
+  .hangman-turn{gap:8px;padding:10px!important}
+  .hangman-alphabet{grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:6px!important}
+  .hangman-alphabet button{min-height:42px;border-radius:9px!important;font-size:.9rem}
+  .hangman-actions{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:9px!important}
+  .hangman-word-entry{padding:10px!important}
+  .hangman-word-entry-heading{align-items:flex-start;flex-direction:column;gap:3px}
+  .hangman-word-guess{display:grid!important;grid-template-columns:minmax(0,1fr) auto;gap:6px!important}
+  .hangman-word-guess button{white-space:normal}
+  .hangman-joker{width:100%}
+  .hangman-side{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:9px!important}
+  .hangman-side>section{grid-column:1!important}
+  .hangman-side .word-room-card{padding:13px!important}
+  .hangman-round-history>ol{max-height:none}
+  .hangman-scoreboard-header{margin:12px auto 18px}
+  .hangman-scoreboard-card{padding:16px!important}
+  .hangman-podium{gap:6px!important}
+  .hangman-podium-place,.hangman-podium-place.place-1{min-height:110px;padding:10px 5px!important}
+  .hangman-podium-place strong{font-size:.78rem!important}
+  .hangman-podium-place b{font-size:.75rem!important}
+  .hangman-podium-place small{font-size:.62rem!important}
+  .hangman-scoreboard-list li{grid-template-columns:30px minmax(0,1fr) auto;gap:8px;padding:12px 5px}
+  .hangman-scoreboard-list li>div small{font-size:.66rem}
+  .hangman-scoreboard-actions{display:grid;grid-template-columns:1fr;margin-top:20px}
+  .hangman-scoreboard-actions .button{width:100%}
+}
+@media(prefers-reduced-motion:reduce){
+  .hangman-alphabet button{transition:none!important}
+}

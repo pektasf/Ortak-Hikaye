@@ -102,7 +102,7 @@ export default function WordChainRoom({ userId, onBack, initialInviteCode = '', 
       setNotice(error.message); return;
     }
     setRoomState(data);
-  }, [roomId]);
+  }, [roomId, loadLobbyData]);
 
   useEffect(() => { try { if (roomId) window.localStorage.setItem('ortak_roman_word_game_room', roomId); else window.localStorage.removeItem('ortak_roman_word_game_room'); } catch {} }, [roomId]);
 
@@ -308,9 +308,14 @@ export default function WordChainRoom({ userId, onBack, initialInviteCode = '', 
   );
 
   const leaveRoom = async () => {
+    const activeGame = room.status === 'running' || room.status === 'paused';
     const message = isModerator
-      ? 'Oyundan ayrılırsan aktif oyunda ceza alırsın; kurucu yetkisi sıradaki aktif yazara devredilir. Devam edilsin mi?'
-      : 'Oyundan ayrılırsan oyun devam eder ve erken ayrılma cezası uygulanır. Devam edilsin mi?';
+      ? (activeGame
+        ? 'Oyundan ayrılırsan 10 puan (Hikâye Zinciri’nde 1 katkı) ceza alırsın; kurucu yetkisi sıradaki aktif yazara devredilir. Devam edilsin mi?'
+        : 'Bekleme odasından ayrılacaksın. Kurucu yetkisi sıradaki aktif yazara devredilecek. Devam edilsin mi?')
+      : (activeGame
+        ? 'Oyundan ayrılırsan oyun devam eder ve 10 puan (Hikâye Zinciri’nde 1 katkı) ceza alırsın. Devam edilsin mi?'
+        : 'Bekleme odasından ayrılmak istiyor musun?');
     if (!window.confirm(message)) return;
     setBusy(true);
     const { error } = await supabase.rpc('leave_word_chain_room', { p_room_id: roomId });
@@ -457,7 +462,12 @@ export default function WordChainRoom({ userId, onBack, initialInviteCode = '', 
   return (
     <section className="word-room-page">
       <div className="word-room-heading">
-        <button type="button" className="text-button" onClick={() => { try { window.localStorage.removeItem('ortak_roman_word_game_room'); } catch {} setRoomId(''); setRoomState(null); onBack?.(); }}>← Oyun listesine dön</button>
+        <button type="button" className="text-button" onClick={() => {
+          if (room.status === 'finished') {
+            try { window.localStorage.removeItem('ortak_roman_word_game_room'); } catch {}
+            setRoomId(''); setRoomState(null); onBack?.();
+          } else leaveRoom();
+        }}>{room.status === 'finished' ? '← Oyun listesine dön' : '← Oyundan ayrıl'}</button>
         <div className="word-room-invite-code"><span>{isStoryMode ? 'HİKÂYE ZİNCİRİ DAVET KODU' : 'CANLI KELİME ZİNCİRİ DAVET KODU'}</span><strong>{room.invite_code}</strong><small>Arkadaşların bu kodu “Bir oyuna katıl” alanına girebilir.</small><button type="button" className="button light" onClick={copyRoomCode}>Kodu kopyala</button><button type="button" className="button" onClick={shareRoomLink}>{copiedShare ? "Bağlantı kopyalandı" : "Davet bağlantısını kopyala"}</button></div>
         <h1>{room.title}</h1>
         <p>{statusLabel} · Tur {roomState.current_round || 1}</p>
@@ -585,7 +595,6 @@ export default function WordChainRoom({ userId, onBack, initialInviteCode = '', 
               {room.status === 'paused' && <button type="button" className="button" disabled={busy} onClick={() => run('Sürdür', () => supabase.rpc('resume_word_chain_room', { p_room_id: roomId }))}>Oyuna devam et</button>}
               {room.status !== 'finished' && <button type="button" className="button light danger-button" disabled={busy} onClick={endRoom}>Oyunu bitir</button>}
               {(room.status === 'waiting' || room.status === 'finished') && <button type="button" className="button light danger-button" disabled={busy} onClick={deleteRoom}>Odayı ve geçmişini sil</button>}
-              {room.status !== 'finished' && <button type="button" className="button light danger-button" disabled={busy} onClick={leaveRoom}>Oyundan ayrıl</button>}
               {room.status === 'running' && <small className="word-room-penalty-note">Erken ayrılma veya çıkarılma: -10 puan. Hikâye Zinciri’nde -1 katkı.</small>}
             </div>}
           </div>

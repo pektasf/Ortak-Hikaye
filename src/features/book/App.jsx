@@ -1106,18 +1106,24 @@ export default function App() {
   async function runAdminAction(action, payload = {}) {
     if (role !== 'owner' || adminBusy) return false;
     setAdminBusy(true);
-    const { data, error } = await supabase.functions.invoke('admin-moderation', {
-      body: { action, ...payload }
-    });
-    setAdminBusy(false);
-    if (error || data?.error) {
-      setNotice('Yönetim işlemi başarısız: ' + (data?.error || error?.message || 'Bilinmeyen hata'));
+    try {
+      const { data, error } = await supabase.functions.invoke('admin-moderation', {
+        body: { action, ...payload }
+      });
+      if (error || data?.error) {
+        setNotice('Yönetim işlemi başarısız: ' + (data?.error || error?.message || 'Bilinmeyen hata'));
+        return false;
+      }
+      setNotice(data?.message || 'Yönetim işlemi tamamlandı.');
+      await loadAdminData();
+      if (view === 'feed') await loadAuthorPosts(null);
+      return true;
+    } catch (error) {
+      setNotice('Yönetim işlemi başarısız: ' + (error?.message || 'Bağlantı hatası'));
       return false;
+    } finally {
+      setAdminBusy(false);
     }
-    setNotice(data?.message || 'Yönetim işlemi tamamlandı.');
-    await loadAdminData();
-    if (view === 'feed') await loadAuthorPosts(null);
-    return true;
   }
 
   async function saveProfile(event) {

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase/client.js';
 import { words } from '../../lib/text.js';
 import SetupScreen from '../../components/setup/SetupScreen.jsx';
@@ -249,6 +249,7 @@ export default function App() {
   const [view, setView] = useState(() => { try { const saved = window.localStorage.getItem('ortak_roman_view'); return window.localStorage.getItem('ortak_roman_word_game_invite') || window.localStorage.getItem('ortak_roman_word_game_room') ? 'word-game' : ['home','workspace','reader','discover','profile','feed','admin','word-game'].includes(saved) ? saved : 'home'; } catch { return 'home'; } });
   const [navOpen, setNavOpen] = useState(false);
   const [theme, setTheme] = useState(() => { try { return window.localStorage.getItem('ortak_roman_theme') === 'dark' ? 'dark' : 'light'; } catch { return 'light'; } });
+  const consumeWordGameInvite = useCallback(() => { setWordGameInviteCode(''); try { window.localStorage.removeItem('ortak_roman_word_game_invite'); } catch {} }, []);
   useEffect(() => { setNavOpen(false); }, [view]);
   useEffect(() => { if (view === 'feed' && session?.user?.id) loadAuthorPosts(null); }, [view, session?.user?.id]);
   useEffect(() => {
@@ -1765,7 +1766,7 @@ export default function App() {
     setSettingsBusy(false);
   }
 
-  if (session && !authorized && !wordGameInviteCode && !window.localStorage.getItem('ortak_roman_word_game_invite') && !window.localStorage.getItem('ortak_roman_word_game_room')) {
+  if (session && !authorized) {
     return <div className="setup"><div className="setup-card">
       <small>ORTAK ROMAN · HİKÂYE ERİŞİMİ</small>
       <h1>Hesabın henüz bir hikâyeye bağlı değil</h1>
@@ -2155,7 +2156,7 @@ export default function App() {
             </article>)}</div>
             {!filteredAuthors.length && <div className="chapter-empty"><span>✦</span><h2>{discoverFilter === 'following' ? 'Henüz takip ettiğin bir yazar yok.' : 'Henüz eşleşen yazar yok.'}</h2><p>{discoverFilter === 'following' ? 'Tüm yazarlar sekmesinden kalemini beğendiğin kişileri takip edebilirsin.' : 'Başka bir isimle ara veya topluluğa yeni yazarlar davet et.'}</p></div>}
           </section>;
-        })() : view === 'word-game' ? <WordChainRoom userId={userId} initialInviteCode={wordGameInviteCode || window.localStorage.getItem('ortak_roman_word_game_invite') || ''} onInviteConsumed={() => { setWordGameInviteCode(''); window.localStorage.removeItem('ortak_roman_word_game_invite'); }} onBack={() => setView('home')} /> : view === 'reader' ? <section className={'reader-page' + (readerFocusMode ? ' reader-focus-mode' : '')}>
+        })() : view === 'word-game' ? <WordChainRoom userId={userId} initialInviteCode={wordGameInviteCode || window.localStorage.getItem('ortak_roman_word_game_invite') || ''} onInviteConsumed={consumeWordGameInvite} onBack={() => setView('home')} /> : view === 'reader' ? <section className={'reader-page' + (readerFocusMode ? ' reader-focus-mode' : '')}>
           <div className="reader-topline"><button className="text-button" onClick={() => setView('workspace')}>← Çalışma alanı</button><span className="eyebrow">ORTAK ROMAN · KİTAP OKUYUCU</span><button className="text-button" onClick={() => setView('home')}>Kitaplığıma dön</button></div>
           {readerCoverOpen && <div className="reader-toolbar">
             {stories.length > 1 && <label className="reader-select-field"><span>ESER</span><select value={activeStoryId} onChange={e=>{setActiveStoryId(e.target.value);setReadingIndex(0);setReaderPageIndex(0);}}>{stories.map(story=><option key={story.id} value={story.id}>{story.title}</option>)}</select></label>}

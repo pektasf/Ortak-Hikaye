@@ -107,7 +107,7 @@ begin
     end if;
 
     select min(pos)::integer into v_position
-    from generate_series(1,char_length(v_secret.secret_word)) as pos
+    from generate_series(1,char_length(v_secret.secret_word)) as gs(pos)
     where upper(substr(v_secret.secret_word,pos,1))=v_letter
       and not (pos=any(v_secret.guessed_positions));
 
@@ -144,7 +144,7 @@ begin
       update private.hangman_room_secrets
       set guessed_positions=(
         select coalesce(array_agg(pos order by pos),'{}'::integer[])
-        from generate_series(1,char_length(v_secret.secret_word)) pos
+        from generate_series(1,char_length(v_secret.secret_word)) as gs(pos)
       )
       where room_id=p_room_id;
     end if;
@@ -155,7 +155,7 @@ begin
     end if;
 
     select min(pos)::integer into v_position
-    from generate_series(1,char_length(v_secret.secret_word)) pos
+    from generate_series(1,char_length(v_secret.secret_word)) as gs(pos)
     where not (pos=any(v_secret.guessed_positions))
     order by random()
     limit 1;
@@ -382,7 +382,7 @@ begin
           case when pos=any(v_secret.guessed_positions) then substr(v_secret.secret_word,pos,1) else '_' end,
           ' ' order by pos
         )
-        from generate_series(1,char_length(v_secret.secret_word)) pos
+        from generate_series(1,char_length(v_secret.secret_word)) as gs(pos)
       ) end,
     'category',v_secret.category,
     'guessed_letters',to_jsonb(coalesce(v_secret.guessed_letters,'{}')),
@@ -390,7 +390,7 @@ begin
       select coalesce(jsonb_object_agg(letter,remaining_count),'{}'::jsonb)
       from (
         select upper(substr(v_secret.secret_word,pos,1)) as letter,count(*)::integer as remaining_count
-        from generate_series(1,char_length(v_secret.secret_word)) pos
+        from generate_series(1,char_length(v_secret.secret_word)) as gs(pos)
         where not (pos=any(v_secret.guessed_positions))
         group by upper(substr(v_secret.secret_word,pos,1))
       ) remaining

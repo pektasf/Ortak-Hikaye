@@ -153,3 +153,8 @@
 .word-room-result li{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--line,#e5e0d6)}
 .word-room-result li strong{flex:1}
 @media(max-width:600px){.word-room-invite-code{width:100%;padding:14px}.word-room-invite-code>strong{font-size:2.35rem}.word-room-lobby-item,.word-room-history-item{flex-wrap:wrap}.word-room-lobby-item>div,.word-room-history-item>div{flex-basis:100%}.word-room-author-search{flex-direction:column}}
+
+.word-room-penalty-note{display:block;margin-top:8px;color:var(--muted,#777);font-size:.78rem;line-height:1.5}
+.word-room-scores li{grid-template-columns:24px minmax(0,1fr) auto auto;gap:8px}
+.word-room-scores li .button{padding:6px 9px;font-size:.75rem;white-space:nowrap}
+@media(max-width:600px){.word-room-scores li{grid-template-columns:20px minmax(0,1fr) auto}.word-room-scores li .button{grid-column:2/-1;justify-self:start}}

@@ -1,0 +1,103 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  buildNavigationHash,
+  parseNavigationHash,
+  resolveInitialNavigation,
+} from './navigation-state.js';
+
+test('reader deep links preserve story and chapter identifiers', () => {
+  const hash = buildNavigationHash('reader', {
+    storyId: 'story-123',
+    chapterId: 'chapter-456',
+  });
+
+  assert.deepEqual(parseNavigationHash(hash), {
+    view: 'reader',
+    storyId: 'story-123',
+    chapterId: 'chapter-456',
+  });
+});
+
+test('workspace deep links encode identifiers safely', () => {
+  const hash = buildNavigationHash('workspace', {
+    storyId: 'story with spaces',
+    chapterId: 'chapter/with/slashes',
+  });
+
+  assert.deepEqual(parseNavigationHash(hash), {
+    view: 'workspace',
+    storyId: 'story with spaces',
+    chapterId: 'chapter/with/slashes',
+  });
+});
+
+test('views without a selected story produce a short route', () => {
+  assert.equal(buildNavigationHash('discover'), '#/discover');
+  assert.deepEqual(parseNavigationHash('#/discover'), {
+    view: 'discover',
+    storyId: '',
+    chapterId: '',
+  });
+});
+
+test('unknown and malformed routes are rejected', () => {
+  assert.equal(parseNavigationHash(''), null);
+  assert.equal(parseNavigationHash('#reader'), null);
+  assert.equal(parseNavigationHash('#/not-a-view'), null);
+  assert.equal(parseNavigationHash('#/reader/chapter/123'), null);
+  assert.equal(buildNavigationHash('not-a-view'), '');
+});
+
+test('pending Hangman invitation takes priority over a saved or linked screen', () => {
+  assert.deepEqual(resolveInitialNavigation({
+    hash: '#/reader?story=story-123',
+    savedView: 'workspace',
+    pendingHangmanInvite: true,
+  }), {
+    view: 'hangman-game',
+    storyId: '',
+    chapterId: '',
+  });
+});
+
+test('pending Word Chain room takes priority over a saved screen', () => {
+  assert.deepEqual(resolveInitialNavigation({
+    savedView: 'reader',
+    savedWordRoom: true,
+  }), {
+    view: 'word-game',
+    storyId: '',
+    chapterId: '',
+  });
+});
+
+test('a valid hash route takes priority over the saved view', () => {
+  assert.deepEqual(resolveInitialNavigation({
+    hash: '#/reader?story=story-123',
+    savedView: 'workspace',
+  }), {
+    view: 'reader',
+    storyId: 'story-123',
+    chapterId: '',
+  });
+});
+
+test('invalid hash routes fall back to a valid saved view', () => {
+  assert.deepEqual(resolveInitialNavigation({
+    hash: '#/invalid',
+    savedView: 'feed',
+  }), {
+    view: 'feed',
+    storyId: '',
+    chapterId: '',
+  });
+});
+
+test('invalid saved views fall back to home', () => {
+  assert.deepEqual(resolveInitialNavigation({ savedView: 'removed-view' }), {
+    view: 'home',
+    storyId: '',
+    chapterId: '',
+  });
+});

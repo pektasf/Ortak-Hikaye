@@ -121,3 +121,8 @@
 .word-room-story-entry-meta time{margin-left:auto;font-variant-numeric:tabular-nums}
 .word-room-story-entry>p{margin:12px 0 0;font:1.05rem/1.85 Georgia,serif;white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:600px){.word-room-mode-picker{grid-template-columns:1fr}.word-room-story-topic{padding:18px}.word-room-story-entry{padding:18px 2px}}
+
+.word-room-total-clock{display:grid;gap:7px;margin-bottom:14px;padding:18px 20px;border:1px solid var(--line,#e5e0d6);border-radius:14px;background:var(--surface,#f7f5ef);text-align:center}
+.word-room-total-clock span{color:var(--muted,#777);font-size:.7rem;font-weight:800;letter-spacing:.13em}
+.word-room-total-clock strong{font:700 clamp(1.8rem,4vw,2.5rem)/1.1 Georgia,serif;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.word-room-total-clock small{color:var(--muted,#777);font-size:.78rem}

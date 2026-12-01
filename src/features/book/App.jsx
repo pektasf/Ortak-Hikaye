@@ -222,6 +222,7 @@ export default function App() {
   const [focusMode, setFocusMode] = useState(false);
   const [writingWidth, setWritingWidth] = useState('notebook');
   const [profile, setProfile] = useState(null);
+  const profileLoadedForRef = useRef('');
   const [profileForm, setProfileForm] = useState({ display_name: '', bio: '', avatar_url: null, cover_url: null, social_links: {} });
   const [profileAvatarFile, setProfileAvatarFile] = useState(null);
   const [profileCoverFile, setProfileCoverFile] = useState(null);
@@ -756,10 +757,11 @@ export default function App() {
   useEffect(() => {
     if (!authorized || !userId) return;
     if (view === 'discover') loadDiscover('');
-    if (view === 'profile' && !profile && !profileBusy) {
-      openProfile(publicProfileId || userId);
+    const profileTargetId = publicProfileId || userId;
+    if (view === 'profile' && !profileBusy && profileTargetId && profileLoadedForRef.current !== profileTargetId) {
+      openProfile(profileTargetId);
     }
-  }, [view, authorized, userId]);
+  }, [view, authorized, userId, publicProfileId, profileBusy]);
 
   useEffect(() => {
     if (!focusMode) return;
@@ -1153,6 +1155,7 @@ export default function App() {
     if (error) setNotice('Profil yüklenemedi: ' + error.message);
     else {
       setProfile(data);
+      profileLoadedForRef.current = profileUserId;
       setPublicProfileId(profileUserId);
       setProfileForm({
         display_name: data.display_name || '', bio: data.bio || '',

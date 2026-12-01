@@ -358,47 +358,61 @@ export default function WordChainRoom({ userId, onBack }) {
           )}
 
           <div className="word-room-timeline">
-            <div className="word-room-section-title"><h2>Kelime akışı</h2><span>{entries.length} geçerli kelime</span></div>
+            <div className="word-room-section-title"><h2>{isStoryMode ? 'Birlikte yazılan hikâye' : 'Kelime akışı'}</h2><span>{entries.length} {isStoryMode ? 'bölüm' : 'geçerli kelime'}</span></div>
             {entries.length ? (
-              <ol>{entries.map(entry => (
-                <li key={entry.slot_number}>
-                  <span>{entry.slot_number}</span>
-                  <div><strong>{entry.display_name}</strong><small>Tur {entry.turn_number} · {entry.word_index_in_turn}. kelime</small></div>
-                  <b>{entry.word}</b>
-                  <em>+{entry.points}</em>
-                </li>
-              ))}</ol>
-            ) : <p className="word-room-empty">İlk oyuncu başlangıç kelimesinin son harfiyle yeni bir kelime yazdığında zincir burada başlayacak.</p>}
+              isStoryMode ? (
+                <div className="word-room-story-pages">{entries.map(entry => (
+                  <article key={entry.slot_number} className="word-room-story-entry">
+                    <div className="word-room-story-entry-meta"><strong>{entry.display_name}</strong><span>Tur {entry.turn_number}</span><time>{entry.submitted_at ? new Date(entry.submitted_at).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'}) : ''}</time></div>
+                    <p>{entry.word}</p>
+                  </article>
+                ))}</div>
+              ) : (
+                <ol>{entries.map(entry => (
+                  <li key={entry.slot_number}>
+                    <span>{entry.slot_number}</span>
+                    <div><strong>{entry.display_name}</strong><small>Tur {entry.turn_number} · {entry.word_index_in_turn}. kelime</small></div>
+                    <b>{entry.word}</b>
+                    <em>+{entry.points}</em>
+                  </li>
+                ))}</ol>
+              )
+            ) : <p className="word-room-empty">{isStoryMode ? 'İlk oyuncu katkısını gönderdiğinde hikâye burada başlayacak.' : 'İlk oyuncu başlangıç kelimesinin son harfiyle yeni bir kelime yazdığında zincir burada başlayacak.'}</p>}
           </div>
         </div>
 
         <aside className="word-room-sidebar">
           <div className="word-room-card">
-            <span className="eyebrow">DAVET KODU</span>
-            <h2>Oyuncuları davet et</h2>
-            <div className="word-room-code">{room.invite_code}</div>
-            <button type="button" className="button light" onClick={() => navigator.clipboard?.writeText(room.invite_code)}>Kodu kopyala</button>
-            <p>Oyuncular: {playerCount} / {room.max_players}</p>
-            <small>{playerCount === room.max_players ? 'Oda doldu · Oyun başlatılabilir.' : (room.max_players - playerCount) + ' oyuncu daha bekleniyor.'}</small>
-          </div>
-
-          <div className="word-room-card">
             <span className="eyebrow">OYUNCULAR</span>
-            <h2>Skor tablosu</h2>
-            <ol className="word-room-scores">{[...players].sort((a, b) => b.score - a.score || a.position - b.position).map((player, index) => (
-              <li key={player.user_id} className={player.position === roomState.current_turn_position && room.status === 'running' ? 'is-active' : ''}>
-                <span>{index + 1}</span><strong>{player.display_name}{player.user_id === userId ? ' (sen)' : ''}{player.position === roomState.current_turn_position && room.status === 'running' ? ' · sırada' : ''}</strong><b>{player.score}</b>
-              </li>
-            ))}</ol>
+            <h2>{isStoryMode ? 'Yazar sırası' : 'Skor tablosu'}</h2>
+            <ol className="word-room-scores">{[...players].sort((a, b) => isStoryMode ? a.position - b.position : b.score - a.score || a.position - b.position).map((player, index) => {
+              const contributionCount = entries.filter(entry => entry.player_id === player.user_id).length;
+              return (
+                <li key={player.user_id} className={player.position === roomState.current_turn_position && room.status === 'running' ? 'is-active' : ''}>
+                  <span>{index + 1}</span><strong>{player.display_name}{player.user_id === userId ? ' (sen)' : ''}{player.position === roomState.current_turn_position && room.status === 'running' ? ' · sırada' : ''}</strong><b>{isStoryMode ? contributionCount + ' bölüm' : player.score}</b>
+                </li>
+              );
+            })}</ol>
           </div>
 
           <div className="word-room-card word-room-settings">
             <span className="eyebrow">OYUN KURALLARI</span>
-            <p>Başlangıç kelimesi: <b>{room.chain_seed_word}</b></p>
-            <p>Tur süresi: <b>{room.turn_duration_seconds == null ? 'Süresiz' : room.turn_duration_seconds + ' saniye'}</b></p>
-            <p>Geçerli kelime: <b>{room.points_per_word} puan</b></p>
-            <p>{room.require_unique_words ? 'Kelimeler tekrar kullanılamaz.' : 'Tekrar eden kelimelere izin verilir.'}</p>
-            <p>{room.rules || 'Ek kural belirtilmedi.'}</p>
+            {isStoryMode ? (
+              <>
+                <p>Mod: <b>Hikâye Zinciri</b></p>
+                <p>Katılımcı: <b>4 yazar</b></p>
+                <p>Tur süresi: <b>{room.turn_duration_seconds} saniye / kişi</b></p>
+                <p>Her turda en az 8 kelimelik bir hikâye bölümü yazılır.</p>
+              </>
+            ) : (
+              <>
+                <p>Başlangıç kelimesi: <b>{room.chain_seed_word}</b></p>
+                <p>Tur süresi: <b>{room.turn_duration_seconds == null ? 'Süresiz' : room.turn_duration_seconds + ' saniye'}</b></p>
+                <p>Geçerli kelime: <b>{room.points_per_word} puan</b></p>
+                <p>{room.require_unique_words ? 'Kelimeler tekrar kullanılamaz.' : 'Tekrar eden kelimelere izin verilir.'}</p>
+                <p>{room.rules || 'Ek kural belirtilmedi.'}</p>
+              </>
+            )}
             {isModerator && <div className="word-room-moderator-actions">
               {room.status === 'waiting' && <button type="button" className="button" disabled={busy || playerCount !== room.max_players} onClick={() => run('Başlat', () => supabase.rpc('start_word_chain_room', { p_room_id: roomId }))}>Oyunu başlat</button>}
               {room.status === 'running' && <button type="button" className="button light" disabled={busy} onClick={() => run('Duraklat', () => supabase.rpc('pause_word_chain_room', { p_room_id: roomId }))}>Oyunu duraklat</button>}

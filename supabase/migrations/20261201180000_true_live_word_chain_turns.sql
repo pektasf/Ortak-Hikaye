@@ -7,9 +7,22 @@ language sql
 immutable
 set search_path=pg_catalog
 as $
-  select lower(translate(coalesce(p_word,''),'İIÇĞÖŞÜ','iıçğöşü'));
+  select lower(translate(normalize(coalesce(p_word,''),NFC),'İIÇĞÖŞÜ','iıçğöşü'));
 $;
 revoke all on function private.normalize_word_chain_word(text) from public,anon,authenticated;
+
+-- TDK dictionary cache: only the trusted Edge Function service role can access it.
+create table if not exists public.word_chain_dictionary_cache (
+  normalized_word text primary key,
+  is_valid boolean not null,
+  provider text not null default 'TDK Güncel Türkçe Sözlük',
+  checked_at timestamptz not null default now(),
+  expires_at timestamptz not null
+);
+alter table public.word_chain_dictionary_cache enable row level security;
+revoke all on public.word_chain_dictionary_cache from anon,authenticated;
+grant all on public.word_chain_dictionary_cache to service_role;
+
 
 alter table public.word_chain_rooms
   add column if not exists chain_seed_word text not null default 'başlangıç',
@@ -237,6 +250,13 @@ begin
     raise exception 'Yalnızca tek bir kelime yazabilirsin (1–40 harf).';
   end if;
   v_normalized:=private.normalize_word_chain_word(v_word);
+
+  if not exists(
+    select 1 from public.word_chain_dictionary_cache d
+    where d.normalized_word=v_normalized and d.is_valid=true and d.expires_at>now()
+  ) then
+    raise exception 'Bu kelime TDK Güncel Türkçe Sözlükte doğrulanmadı. Sözlük bağlantısı yoksa tekrar deneyebilirsin.';
+  end if;
 
   if v_room.require_unique_words and exists(
     select 1 from public.word_chain_room_entries e

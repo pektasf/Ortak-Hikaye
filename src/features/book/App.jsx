@@ -249,6 +249,28 @@ export default function App() {
   const [theme, setTheme] = useState(() => { try { return window.localStorage.getItem('ortak_roman_theme') === 'dark' ? 'dark' : 'light'; } catch { return 'light'; } });
   useEffect(() => { setNavOpen(false); }, [view]);
   useEffect(() => { if (view === 'feed' && session?.user?.id) loadAuthorPosts(null); }, [view, session?.user?.id]);
+  useEffect(() => {
+    if (!session?.user?.id || !['feed', 'profile'].includes(view)) return;
+    let refreshTimer = null;
+    const channel = supabase
+      .channel('author-poll-live-' + session.user.id)
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'author_poll_updates'
+      }, () => {
+        if (refreshTimer !== null) window.clearTimeout(refreshTimer);
+        refreshTimer = window.setTimeout(async () => {
+          await loadAuthorPosts(null);
+          if (view === 'profile' && publicProfileId) await loadAuthorPosts(publicProfileId);
+        }, 120);
+      })
+      .subscribe();
+    return () => {
+      if (refreshTimer !== null) window.clearTimeout(refreshTimer);
+      supabase.removeChannel(channel);
+    };
+  }, [view, session?.user?.id, publicProfileId]);
   useEffect(() => { if (view === 'admin' && role === 'owner' && session?.user?.id) loadAdminData(); }, [view, role, session?.user?.id]);
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -1317,7 +1339,8 @@ export default function App() {
     const media = Array.isArray(post.media) ? post.media : [];
     const poll = post.poll && typeof post.poll === 'object' ? post.poll : null;
     const selected = poll ? (pollSelections[post.id] || poll.my_option_ids || []) : [];
-    const showResults = Boolean(poll?.has_voted || poll?.is_closed);
+    const showResults = Boolean(Number(poll?.total_votes || 0) > 0 || poll?.has_voted || poll?.is_closed);
+    const canVote = Boolean(poll && !poll.has_voted && !poll.is_closed);
     return <>
       {post.post_type === 'quote' ? <blockquote className="author-post-quote">
         <p>{post.body}</p>
@@ -1334,7 +1357,7 @@ export default function App() {
           {(poll.options || []).map(option => {
             const percentage = poll.total_votes ? Math.round((Number(option.votes || 0) / Number(poll.total_votes)) * 100) : 0;
             return <label className={'author-poll-option' + (showResults ? ' has-results' : '')} key={option.id}>
-              {!showResults && <input type={poll.allow_multiple ? 'checkbox' : 'radio'} name={'poll-' + post.id} checked={selected.includes(option.id)} onChange={() => setPollSelections(current => {
+              {canVote && <input type={poll.allow_multiple ? 'checkbox' : 'radio'} name={'poll-' + post.id} checked={selected.includes(option.id)} onChange={() => setPollSelections(current => {
                 const previous = current[post.id] || poll.my_option_ids || [];
                 const next = poll.allow_multiple ? (previous.includes(option.id) ? previous.filter(id => id !== option.id) : [...previous, option.id]) : [option.id];
                 return { ...current, [post.id]: next };
@@ -1344,7 +1367,7 @@ export default function App() {
             </label>;
           })}
         </div>
-        {!showResults && !poll.is_closed && <div className="author-poll-footer"><small>{poll.allow_multiple ? 'Birden fazla seçenek işaretleyebilirsin.' : 'Tek bir seçenek seçebilirsin.'}</small><button type="button" className="button" disabled={!selected.length || Boolean(pollBusy[post.id])} onClick={() => submitPollVote(post)}>{pollBusy[post.id] ? 'Kaydediliyor…' : 'Oyumu gönder'}</button></div>}
+        {canVote && <div className="author-poll-footer"><small>{poll.allow_multiple ? 'Birden fazla seçenek işaretleyebilirsin.' : 'Tek bir seçenek seçebilirsin.'}</small><button type="button" className="button" disabled={!selected.length || Boolean(pollBusy[post.id])} onClick={() => submitPollVote(post)}>{pollBusy[post.id] ? 'Kaydediliyor…' : 'Oyumu gönder'}</button></div>}
         {showResults && <p className="author-poll-footnote">Sonuçlar · {poll.total_votes} katılımcı</p>}
       </section>}
     </>;

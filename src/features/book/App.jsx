@@ -1357,11 +1357,22 @@ export default function App() {
           {(poll.options || []).map(option => {
             const percentage = poll.total_votes ? Math.round((Number(option.votes || 0) / Number(poll.total_votes)) * 100) : 0;
             return <label className={'author-poll-option' + (showResults ? ' has-results' : '')} key={option.id}>
-              {canVote && <input type={poll.allow_multiple ? 'checkbox' : 'radio'} name={'poll-' + post.id} checked={selected.includes(option.id)} onChange={() => setPollSelections(current => {
-                const previous = current[post.id] || poll.my_option_ids || [];
-                const next = poll.allow_multiple ? (previous.includes(option.id) ? previous.filter(id => id !== option.id) : [...previous, option.id]) : [option.id];
-                return { ...current, [post.id]: next };
-              })}/>}
+              {canVote && <input
+                type={poll.allow_multiple ? 'checkbox' : 'radio'}
+                name={'poll-' + post.id}
+                checked={selected.includes(option.id)}
+                onChange={() => setPollSelections(current => {
+                  const previous = current[post.id] || poll.my_option_ids || [];
+                  if (!poll.allow_multiple) {
+                    // A selected radio option stays selected; clicking it never clears the vote choice.
+                    return { ...current, [post.id]: [option.id] };
+                  }
+                  const next = previous.includes(option.id)
+                    ? previous.filter(id => id !== option.id)
+                    : [...previous, option.id];
+                  return { ...current, [post.id]: next };
+                })}
+              />}
               <span className="author-poll-option-label">{option.label}</span>
               {showResults && <span className="author-poll-result"><span style={{width: percentage + '%'}}/><strong>{percentage}%</strong></span>}
             </label>;
@@ -1369,6 +1380,17 @@ export default function App() {
         </div>
         {canVote && <div className="author-poll-footer"><small>{poll.allow_multiple ? 'Birden fazla seçenek işaretleyebilirsin.' : 'Tek bir seçenek seçebilirsin.'}</small><button type="button" className="button" disabled={!selected.length || Boolean(pollBusy[post.id])} onClick={() => submitPollVote(post)}>{pollBusy[post.id] ? 'Kaydediliyor…' : 'Oyumu gönder'}</button></div>}
         {showResults && <p className="author-poll-footnote">Sonuçlar · {poll.total_votes} katılımcı</p>}
+        {showResults && Array.isArray(poll.participants) && poll.participants.length > 0 && <div className="author-poll-participants">
+          <span className="eyebrow">ANKETE KATILANLAR</span>
+          <div className="author-poll-participant-list">
+            {poll.participants.map(participant => <span className="author-poll-participant" key={participant.user_id} title={participant.display_name}>
+              {participant.avatar_url
+                ? <img src={participant.avatar_url} alt="" loading="lazy"/>
+                : <span className="author-poll-participant-initial">{(participant.display_name || 'Y').trim().charAt(0).toLocaleUpperCase('tr-TR')}</span>}
+              <span>{participant.display_name || 'Yazar'}</span>
+            </span>)}
+          </div>
+        </div>}
       </section>}
     </>;
   }

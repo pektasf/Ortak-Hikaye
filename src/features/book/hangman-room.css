@@ -130,3 +130,52 @@
   .hangman-page:has(.hangman-room-layout){position:relative}
   .hangman-page:has(.hangman-room-layout)>.hangman-final-results{display:none}
 }
+
+/* Hangman round clarity, category and reveal states */
+.hangman-definition{max-width:650px;margin:0 auto 10px;padding:10px 14px;border:1px solid var(--line,#e5e0d6);border-left:3px solid var(--accent,#9c7048);border-radius:10px;background:var(--surface,#f7f5ef);text-align:left}
+.hangman-definition>span,.hangman-round-reveal>div>span{display:block;font-size:.64rem;letter-spacing:.1em;font-weight:800;color:var(--accent,#9c7048)}
+.hangman-definition p{margin:4px 0 0;color:var(--ink,#24231f);font-size:.88rem;line-height:1.45}
+.hangman-round-reveal{display:flex;align-items:center;justify-content:space-between;gap:14px;max-width:700px;margin:8px auto;padding:12px 16px;border:1px solid #c9d9c4;border-radius:12px;background:#eef4eb;text-align:left;animation:hangman-reveal-in .35s ease both}
+.hangman-round-reveal>div{display:grid;gap:3px;min-width:130px}
+.hangman-round-reveal strong{font:700 1.4rem Georgia,serif;letter-spacing:.03em;color:#2f5d3c}
+.hangman-round-reveal small{color:#607361;font-size:.72rem}
+.hangman-round-reveal p{margin:0;color:#344b38;font-size:.8rem;line-height:1.4}
+@keyframes hangman-reveal-in{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+.hangman-word-entry{flex:1 1 300px;min-width:0;padding:10px 12px;border:1px solid var(--accent,#9c7048);border-radius:12px;background:var(--surface,#faf9f6);text-align:left}
+.hangman-word-entry-heading{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:7px}
+.hangman-word-entry-heading strong{font:700 .9rem Georgia,serif}
+.hangman-word-entry-heading small{font-size:.68rem;color:#9b5145}
+.hangman-word-entry .hangman-word-guess{width:100%}
+.hangman-word-entry .hangman-word-guess button{background:var(--accent,#9c7048)}
+.hangman-timer{display:grid;grid-template-columns:auto auto;align-items:baseline;column-gap:3px;min-width:62px;padding:4px 8px;border-radius:9px;background:var(--ink,#24231f);color:white;font-variant-numeric:tabular-nums}
+.hangman-timer strong{font-size:1.1rem;line-height:1}
+.hangman-timer>span{font-size:.65rem}
+.hangman-time-track{grid-column:1/-1;height:3px;margin-top:4px;overflow:hidden;border-radius:99px;background:#ffffff40}
+.hangman-time-track i{display:block;height:100%;border-radius:inherit;background:#d8bd91;transition:width .45s linear}
+.hangman-timer.is-urgent{background:#8f3f35;animation:hangman-timer-pulse .8s ease-in-out infinite alternate}
+.hangman-timer.is-urgent .hangman-time-track i{background:#fff}
+@keyframes hangman-timer-pulse{from{transform:scale(1)}to{transform:scale(1.05)}}
+.hangman-drawing .hangman-frame{stroke-dasharray:400;stroke-dashoffset:0}
+.hangman-drawing .hangman-part{stroke-dasharray:180;stroke-dashoffset:180;animation:hangman-draw .42s ease-out forwards}
+.hangman-drawing .hangman-head{stroke-dasharray:120;stroke-dashoffset:120;animation:hangman-draw .5s ease-out forwards}
+@keyframes hangman-draw{to{stroke-dashoffset:0}}
+.hangman-drawing.is-dead .hangman-head{transform-box:fill-box;transform-origin:center;animation:hangman-drop .85s cubic-bezier(.2,.7,.3,1) .15s both}
+.hangman-drawing .hangman-death-mark{stroke:#9b5145;stroke-width:3.5;stroke-dasharray:20;stroke-dashoffset:20;animation:hangman-draw .25s ease-out .7s forwards}
+@keyframes hangman-drop{0%{transform:rotate(0) translateY(0)}45%{transform:rotate(17deg) translateY(5px)}70%{transform:rotate(9deg) translateY(8px)}100%{transform:rotate(13deg) translateY(7px)}}
+.hangman-finished-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+@media(max-width:850px){
+ .hangman-definition{padding:6px 9px;margin:3px auto}
+ .hangman-definition>span,.hangman-round-reveal>div>span{font-size:.54rem}
+ .hangman-definition p{font-size:.68rem;line-height:1.3}
+ .hangman-round-reveal{gap:7px;padding:6px 8px;margin:3px auto}
+ .hangman-round-reveal strong{font-size:.92rem}
+ .hangman-round-reveal p{font-size:.62rem}
+ .hangman-word-entry{padding:6px 8px}
+ .hangman-word-entry-heading{margin-bottom:4px}
+ .hangman-word-entry-heading strong{font-size:.7rem}
+ .hangman-word-entry-heading small{font-size:.55rem}
+ .hangman-word-entry .hangman-word-guess button{font-size:.62rem}
+ .hangman-timer{min-width:44px;padding:3px 5px}
+ .hangman-timer strong{font-size:.9rem}
+ .hangman-timer>span{font-size:.55rem}
+}

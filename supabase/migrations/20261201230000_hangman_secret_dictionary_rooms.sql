@@ -24,7 +24,7 @@ insert into private.hangman_dictionary(word, category) values
 ('karpuz','Yiyecekler'),('çilek','Yiyecekler'),('kiraz','Yiyecekler'),('portakal','Yiyecekler'),('mandalina','Yiyecekler'),
 ('patlıcan','Yiyecekler'),('ıspanak','Yiyecekler'),('mercimek','Yiyecekler'),('fasulye','Yiyecekler'),('nohut','Yiyecekler'),
 ('doktor','Meslekler'),('mimar','Meslekler'),('terzi','Meslekler'),('pilot','Meslekler'),('çiftçi','Meslekler'),
-('marangoz','Meslekler'),('ressam','Meslekler'),('eczacı','Meslekler'),('avukat','Meslekler'),('gazeteci','Meslekler'),
+('marangoz','Meslekler'),('eczacı','Meslekler'),('avukat','Meslekler'),('gazeteci','Meslekler'),
 ('güneş','Genel'),('yıldız','Genel'),('zaman','Genel'),('hatıra','Genel'),('özgürlük','Genel'),
 ('macera','Genel'),('sürpriz','Genel'),('bulmaca','Genel'),('dostluk','Genel'),('keşif','Genel')
 on conflict (word) do update set category=excluded.category,is_active=true;

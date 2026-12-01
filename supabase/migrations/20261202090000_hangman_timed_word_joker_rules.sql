@@ -32,6 +32,11 @@ create table if not exists public.hangman_room_jokers (
   primary key(room_id, player_id)
 );
 
+create index if not exists hangman_room_word_guesses_room_round_idx
+  on public.hangman_room_word_guesses(room_id,round_number,id);
+create index if not exists hangman_room_word_guesses_player_idx
+  on public.hangman_room_word_guesses(player_id);
+
 alter table public.hangman_room_word_guesses enable row level security;
 alter table public.hangman_room_jokers enable row level security;
 revoke all on public.hangman_room_word_guesses, public.hangman_room_jokers from anon, authenticated;
@@ -158,9 +163,9 @@ begin
       raise exception 'Joker hakkını bu oyunda zaten kullandın.';
     end if;
 
-    select min(pos)::integer into v_position
+    select gs.pos::integer into v_position
     from generate_series(1,char_length(v_secret.secret_word)) as gs(pos)
-    where not (pos=any(v_secret.guessed_positions))
+    where not (gs.pos=any(v_secret.guessed_positions))
     order by random()
     limit 1;
 

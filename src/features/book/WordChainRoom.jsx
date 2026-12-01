@@ -18,7 +18,7 @@ export default function WordChainRoom({ userId, onBack, initialInviteCode = '', 
   const [topic, setTopic] = useState('');
   const [storyText, setStoryText] = useState('');
   const [seedWord, setSeedWord] = useState('elma');
-  const [turnDuration, setTurnDuration] = useState('10');
+  const [turnDuration, setTurnDuration] = useState('60');
   const [gameDuration, setGameDuration] = useState('600');
   const [unlimitedTurn, setUnlimitedTurn] = useState(false);
   const [playerLimit, setPlayerLimit] = useState(4);
@@ -42,8 +42,11 @@ export default function WordChainRoom({ userId, onBack, initialInviteCode = '', 
   const room = roomState?.room || null;
   const players = roomState?.players || [];
   const entries = roomState?.entries || [];
-  const playerCount = players.length;
-  const activePlayer = players.find(player => player.position === roomState?.current_turn_position);
+  // The database advances turns using active players only; keep the UI's turn
+  // number calculation in sync when a player has left or been removed.
+  const activePlayers = players.filter(player => player.is_active !== false);
+  const playerCount = activePlayers.length;
+  const activePlayer = activePlayers.find(player => player.position === roomState?.current_turn_position);
   const isModerator = room?.moderator_id === userId;
   const isStoryMode = room?.game_mode === 'story_chain';
   const isMyTurn = roomState?.active_player_id === userId && room?.status === 'running';
@@ -63,8 +66,10 @@ export default function WordChainRoom({ userId, onBack, initialInviteCode = '', 
     return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
   };
   const currentWord = roomState?.chain_current_word || room?.chain_seed_word || '';
+  const latestWordEntry = [...entries].reverse().find(entry => entry.word);
   const nextLetter = roomState?.chain_next_letter || currentWord.slice(-1).toLocaleLowerCase('tr-TR');
-  const myTurnWords = entries.filter(entry => entry.turn_number === ((Number(roomState?.current_round || 1) - 1) * playerCount + Number(roomState?.current_turn_position || 1)) && entry.player_id === userId).length;
+  const currentTurnNumber = ((Number(roomState?.current_round || 1) - 1) * Math.max(playerCount, 1)) + Number(roomState?.current_turn_position || 1);
+  const myTurnWords = entries.filter(entry => entry.turn_number === currentTurnNumber && entry.player_id === userId).length;
 
   const validateDictionaryWord = async candidate => {
     const { data, error } = await supabase.functions.invoke('validate-word-chain-word', {
@@ -419,6 +424,7 @@ export default function WordChainRoom({ userId, onBack, initialInviteCode = '', 
             <div className="word-room-chain-current">
               <span className="eyebrow">KELİME ZİNCİRİNİN SON HALKASI</span>
               <strong>{currentWord}</strong>
+              {latestWordEntry && <small className="word-room-last-word-author">Bu kelimeyi {latestWordEntry.display_name} yazdı</small>}
               <p>Sıradaki kelime <b>{nextLetter.toLocaleUpperCase('tr-TR')}</b> harfiyle başlamalı.</p>
             </div>
           )}
@@ -480,7 +486,7 @@ export default function WordChainRoom({ userId, onBack, initialInviteCode = '', 
                   <li key={entry.slot_number}>
                     <span>{entry.slot_number}</span>
                     <div><strong>{entry.display_name}</strong><small>Tur {entry.turn_number} · {entry.word_index_in_turn}. kelime</small></div>
-                    <b>{entry.word}</b>
+                    <b className="word-room-word-value">{entry.word || 'Kelime görünmüyor'}</b>
                     <em>+{entry.points}</em>
                   </li>
                 ))}</ol>

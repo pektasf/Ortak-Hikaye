@@ -300,18 +300,26 @@ export default function WordChainRoom({ userId, onBack }) {
     <section className="word-room-page">
       <div className="word-room-heading">
         <button type="button" className="text-button" onClick={() => { setRoomId(''); setRoomState(null); }}>← Oda ekranına dön</button>
-        <span className="eyebrow">CANLI KELİME ZİNCİRİ · {room.invite_code}</span>
+        <span className="eyebrow">{isStoryMode ? 'HİKÂYE ZİNCİRİ' : 'CANLI KELİME ZİNCİRİ'} · {room.invite_code}</span>
         <h1>{room.title}</h1>
         <p>{statusLabel} · Tur {roomState.current_round || 1}</p>
       </div>
 
       <div className="word-room-main-grid">
         <div className="word-room-play">
-          <div className="word-room-chain-current">
-            <span className="eyebrow">KELİME ZİNCİRİNİN SON HALKASI</span>
-            <strong>{currentWord}</strong>
-            <p>Sıradaki kelime <b>{nextLetter.toLocaleUpperCase('tr-TR')}</b> harfiyle başlamalı.</p>
-          </div>
+          {isStoryMode ? (
+            <div className="word-room-story-topic">
+              <span className="eyebrow">ORTAK HİKÂYENİN KONUSU</span>
+              <p>{room.topic}</p>
+              <small>Önceki bölümleri okuyup anlatıyı bu konuya bağlı kalarak devam ettir.</small>
+            </div>
+          ) : (
+            <div className="word-room-chain-current">
+              <span className="eyebrow">KELİME ZİNCİRİNİN SON HALKASI</span>
+              <strong>{currentWord}</strong>
+              <p>Sıradaki kelime <b>{nextLetter.toLocaleUpperCase('tr-TR')}</b> harfiyle başlamalı.</p>
+            </div>
+          )}
 
           <div className={'word-room-clock ' + (isMyTurn ? 'is-my-turn' : '')}>
             <span>{room.status === 'running' ? 'AKTİF OYUNCU' : 'OYUN DURUMU'}</span>
@@ -320,18 +328,33 @@ export default function WordChainRoom({ userId, onBack }) {
           </div>
 
           {room.status === 'running' && (
-            <div className="word-room-submit-panel">
-              <div className="word-room-section-title"><h2>{isMyTurn ? 'Zinciri devam ettir' : 'Sıranı bekle'}</h2><span>{isMyTurn ? myTurnWords + ' kelime yazdın' : 'Tur ' + turnNumber}</span></div>
-              <form className="word-room-submit" onSubmit={submitWord}>
-                <label htmlFor="word-room-word">{isMyTurn ? 'Son harfle başlayan yeni kelime' : 'Sıra sende olduğunda kelime yazabilirsin'}</label>
-                <div>
-                  <input id="word-room-word" value={word} maxLength="40" onChange={e => setWord(e.target.value)} disabled={!isMyTurn || busy} placeholder={isMyTurn ? nextLetter.toLocaleUpperCase('tr-TR') + ' harfiyle başlayan kelime…' : 'Sıranı bekle…'} />
-                  <button className="button" disabled={!isMyTurn || busy || !word.trim()}>{validating ? 'Sözlükte kontrol…' : 'Kelimeyi ekle'}</button>
-                </div>
-                <small>{isMyTurn ? (remainingMs == null ? 'Süre sınırı yok · Hazır olduğunda turunu bitirebilirsin.' : 'Turunda birden fazla kelime yazabilirsin. Kalan süre: ' + Math.ceil(remainingMs / 1000) + ' saniye.') : 'Diğer oyuncuların kelimeleri anlık olarak burada görünür.'}</small>
-              </form>
-              {isMyTurn && <button type="button" className="button light word-room-end-turn" disabled={busy} onClick={finishTurn}>Turumu bitir ve sırayı geçir</button>}
-            </div>
+            isStoryMode ? (
+              <div className="word-room-submit-panel word-room-story-submit">
+                <div className="word-room-section-title"><h2>{isMyTurn ? 'Hikâyeyi devam ettir' : 'Sıranı bekle'}</h2><span>{isMyTurn ? 'Şimdi sen yazıyorsun' : 'Tur ' + turnNumber}</span></div>
+                {isMyTurn ? (
+                  <form className="word-room-submit" onSubmit={submitStory}>
+                    <label htmlFor="word-room-story-text">Hikâyeye ekleyeceğin bölüm</label>
+                    <textarea id="word-room-story-text" rows="8" maxLength="2000" value={storyText} onChange={e => setStoryText(e.target.value)} disabled={busy} placeholder="Önceki bölümün devamını yaz… Karakterleri, olayları ve konuyu tutarlı biçimde ilerlet." />
+                    <small>{storyText.trim() ? storyText.trim().split(/\s+/).length : 0} / 250 kelime · En az 8 kelime yazmalısın. Katkıyı gönderdiğinde sıran sonraki yazara geçer.</small>
+                    <button className="button" disabled={busy || storyText.trim().split(/\s+/).filter(Boolean).length < 8}>{busy ? 'Gönderiliyor…' : 'Katkıyı gönder ve sırayı geçir'}</button>
+                  </form>
+                ) : <p className="word-room-story-wait">Hikâyenin önceki bölümlerini okuyabilir, sıra sana geldiğinde devam edebilirsin.</p>}
+                {isMyTurn && <button type="button" className="button light word-room-end-turn" disabled={busy} onClick={finishTurn}>Bu turu pas geç</button>}
+              </div>
+            ) : (
+              <div className="word-room-submit-panel">
+                <div className="word-room-section-title"><h2>{isMyTurn ? 'Zinciri devam ettir' : 'Sıranı bekle'}</h2><span>{isMyTurn ? myTurnWords + ' kelime yazdın' : 'Tur ' + turnNumber}</span></div>
+                <form className="word-room-submit" onSubmit={submitWord}>
+                  <label htmlFor="word-room-word">{isMyTurn ? 'Son harfle başlayan yeni kelime' : 'Sıra sende olduğunda kelime yazabilirsin'}</label>
+                  <div>
+                    <input id="word-room-word" value={word} maxLength="40" onChange={e => setWord(e.target.value)} disabled={!isMyTurn || busy} placeholder={isMyTurn ? nextLetter.toLocaleUpperCase('tr-TR') + ' harfiyle başlayan kelime…' : 'Sıranı bekle…'} />
+                    <button className="button" disabled={!isMyTurn || busy || !word.trim()}>{validating ? 'Sözlükte kontrol…' : 'Kelimeyi ekle'}</button>
+                  </div>
+                  <small>{isMyTurn ? (remainingMs == null ? 'Süre sınırı yok · Hazır olduğunda turunu bitirebilirsin.' : 'Turunda birden fazla kelime yazabilirsin. Kalan süre: ' + Math.ceil(remainingMs / 1000) + ' saniye.') : 'Diğer oyuncuların kelimeleri anlık olarak burada görünür.'}</small>
+                </form>
+                {isMyTurn && <button type="button" className="button light word-room-end-turn" disabled={busy} onClick={finishTurn}>Turumu bitir ve sırayı geçir</button>}
+              </div>
+            )
           )}
 
           <div className="word-room-timeline">

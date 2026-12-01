@@ -179,3 +179,27 @@
  .hangman-timer strong{font-size:.9rem}
  .hangman-timer>span{font-size:.55rem}
 }
+
+.hangman-result .button{justify-self:center;margin-top:5px}
+.hangman-board:has(.hangman-round-reveal) .hangman-definition{display:none}
+@media(max-width:850px){
+ .hangman-board{gap:2px}
+ .hangman-drawing{height:clamp(42px,7vh,64px);margin:0 auto}
+ .hangman-alphabet{gap:2px;margin:2px auto}
+ .hangman-alphabet button{max-height:clamp(19px,3.5vh,29px);font-size:.65rem}
+ .hangman-board:has(.hangman-round-reveal) .hangman-definition{display:none}
+ .hangman-result{padding:5px 7px;gap:4px}
+ .hangman-result strong{font-size:.85rem}
+ .hangman-result span{font-size:.62rem}
+ .hangman-result .button{min-height:26px;padding:3px 8px;font-size:.62rem}
+}
+@media(min-width:851px) and (max-height:760px){
+ .hangman-alphabet{grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;margin:5px auto}
+ .hangman-alphabet button{max-height:clamp(26px,4.2vh,34px)}
+ .hangman-drawing{height:clamp(75px,14vh,115px)}
+ .hangman-definition{padding:7px 10px;margin:3px auto}
+ .hangman-definition p{font-size:.76rem}
+ .hangman-word-entry{padding:7px 9px}
+ .hangman-word-entry-heading{margin-bottom:4px}
+ .hangman-round-reveal{padding:7px 10px;margin:3px auto}
+}

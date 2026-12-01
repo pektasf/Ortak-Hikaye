@@ -7,6 +7,8 @@ const MIN_TURN_SECONDS = 3;
 const STORY_PLAYERS = 4;
 const MIN_STORY_TURN_SECONDS = 10;
 const MAX_TURN_SECONDS = 300;
+const MIN_GAME_SECONDS = 60;
+const MAX_GAME_SECONDS = 7200;
 
 export default function WordChainRoom({ userId, onBack }) {
   const [roomId, setRoomId] = useState('');
@@ -17,6 +19,7 @@ export default function WordChainRoom({ userId, onBack }) {
   const [storyText, setStoryText] = useState('');
   const [seedWord, setSeedWord] = useState('elma');
   const [turnDuration, setTurnDuration] = useState('10');
+  const [gameDuration, setGameDuration] = useState('600');
   const [unlimitedTurn, setUnlimitedTurn] = useState(false);
   const [playerLimit, setPlayerLimit] = useState(4);
   const [points, setPoints] = useState(10);
@@ -42,6 +45,16 @@ export default function WordChainRoom({ userId, onBack }) {
     ? Math.max(0, deadline - now)
     : room?.status === 'paused' && room?.turn_paused_remaining_ms != null
       ? Number(room.turn_paused_remaining_ms) : null;
+  const gameDeadline = room?.game_deadline_at ? new Date(room.game_deadline_at).getTime() : null;
+  const gameRemainingMs = room?.status === 'running' && gameDeadline
+    ? Math.max(0, gameDeadline - now)
+    : room?.status === 'paused' && room?.game_paused_remaining_ms != null
+      ? Number(room.game_paused_remaining_ms) : null;
+  const formatDuration = milliseconds => {
+    if (milliseconds == null) return '—';
+    const seconds = Math.ceil(milliseconds / 1000);
+    return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+  };
   const currentWord = roomState?.chain_current_word || room?.chain_seed_word || '';
   const nextLetter = roomState?.chain_next_letter || currentWord.slice(-1).toLocaleLowerCase('tr-TR');
   const myTurnWords = entries.filter(entry => entry.turn_number === ((Number(roomState?.current_round || 1) - 1) * playerCount + Number(roomState?.current_turn_position || 1)) && entry.player_id === userId).length;
@@ -103,11 +116,13 @@ export default function WordChainRoom({ userId, onBack }) {
     if (gameMode === 'story_chain') {
       const cleanTopic = topic.trim();
       const duration = Number(turnDuration);
+      const totalDuration = Number(gameDuration);
+      if (!Number.isInteger(totalDuration) || totalDuration < MIN_GAME_SECONDS || totalDuration > MAX_GAME_SECONDS) { setNotice('Toplam oyun süresi 60–7200 saniye arasında olmalı.'); return; }
       if (cleanTopic.length < 10 || cleanTopic.length > 500) { setNotice('Hikâye konusu 10–500 karakter arasında olmalı.'); return; }
       if (!Number.isInteger(duration) || duration < MIN_STORY_TURN_SECONDS || duration > MAX_TURN_SECONDS) { setNotice('Oyuncu başına süre 10–300 saniye arasında olmalı.'); return; }
       setBusy(true); setNotice('');
       try {
-        const { data, error } = await supabase.rpc('create_story_chain_room', { p_title: title.trim() || 'Hikâye Zinciri', p_topic: cleanTopic, p_turn_duration_seconds: duration });
+        const { data, error } = await supabase.rpc('create_story_chain_room', { p_title: title.trim() || 'Hikâye Zinciri', p_topic: cleanTopic, p_turn_duration_seconds: duration, p_total_duration_seconds: totalDuration });
         if (error) throw error;
         if (data?.room_id) setRoomId(data.room_id);
       } catch (error) { setNotice(error.message || 'Hikâye odası oluşturulamadı.'); }
@@ -117,7 +132,9 @@ export default function WordChainRoom({ userId, onBack }) {
     const count = Number(playerLimit);
     const score = Number(points);
     const duration = unlimitedTurn ? null : Number(turnDuration);
+    const totalDuration = Number(gameDuration);
     const cleanSeed = seedWord.trim();
+    if (!Number.isInteger(totalDuration) || totalDuration < MIN_GAME_SECONDS || totalDuration > MAX_GAME_SECONDS) { setNotice('Toplam oyun süresi 60–7200 saniye arasında olmalı.'); return; }
     if (!Number.isInteger(count) || count < 2 || count > MAX_PLAYERS) {
       setNotice('Oyuncu sayısı 2–50 arasında olmalı.'); return;
     }
@@ -143,7 +160,8 @@ export default function WordChainRoom({ userId, onBack }) {
         p_turn_duration_seconds: duration,
         p_points_per_word: score,
         p_require_unique_words: uniqueWords,
-        p_rules: rules
+        p_rules: rules,
+        p_total_duration_seconds: totalDuration
       });
       if (error) throw error;
       if (data?.room_id) setRoomId(data.room_id);
@@ -229,7 +247,7 @@ export default function WordChainRoom({ userId, onBack }) {
               <button type="button" className={gameMode === 'word_chain' ? 'is-selected' : ''} onClick={() => { setGameMode('word_chain'); setTitle('Canlı Kelime Zinciri'); }}>
                 <strong>Kelime Zinciri</strong><span>Son harfle başlayan, TDK doğrulamalı kelimeler</span>
               </button>
-              <button type="button" className={gameMode === 'story_chain' ? 'is-selected' : ''} onClick={() => { setGameMode('story_chain'); setTitle('Hikâye Zinciri'); setPlayerLimit(STORY_PLAYERS); setTurnDuration('60'); setUnlimitedTurn(false); }}>
+              <button type="button" className={gameMode === 'story_chain' ? 'is-selected' : ''} onClick={() => { setGameMode('story_chain'); setTitle('Hikâye Zinciri'); setPlayerLimit(STORY_PLAYERS); setTurnDuration('60'); setGameDuration('600'); setUnlimitedTurn(false); }}>
                 <strong>Hikâye Zinciri</strong><span>Dört kişi, ortak konu ve süreli hikâye yazımı</span>
               </button>
             </div>
@@ -247,7 +265,12 @@ export default function WordChainRoom({ userId, onBack }) {
                 <label>Oyuncu başına süre (saniye)<input type="number" min={MIN_STORY_TURN_SECONDS} max={MAX_TURN_SECONDS} step="1" value={turnDuration} onChange={e => setTurnDuration(e.target.value)} /><small>10–300 saniye. Her turda aynı süre uygulanır.</small></label>
               </section>
               <section className="word-room-form-section">
-                <div className="word-room-form-section-title"><span>04</span><div><h3>Yazım kuralları</h3><p>Hikâyenin bütünlüğünü koruyun</p></div></div>
+                <div className="word-room-form-section-title"><span>04</span><div><h3>Toplam oyun süresi</h3><p>Oyun başladığında geri sayım başlar</p></div></div>
+                <label>Oyunun tamamı (saniye)<input type="number" min={MIN_GAME_SECONDS} max={MAX_GAME_SECONDS} step="1" value={gameDuration} onChange={e => setGameDuration(e.target.value)} /><small>60–7200 saniye. Süre dolduğunda oyun otomatik sona erer. Duraklatıldığında bu süre de durur.</small></label>
+                <div className="word-room-turn-preview"><strong>Toplam: {formatDuration(Number(gameDuration) * 1000)}</strong><span>Bu süre, oyuncu başına tur süresinden bağımsızdır.</span></div>
+              </section>
+              <section className="word-room-form-section">
+                <div className="word-room-form-section-title"><span>05</span><div><h3>Yazım kuralları</h3><p>Hikâyenin bütünlüğünü koruyun</p></div></div>
                 <p className="word-room-story-guidance">Anlamsız kelime dizileri yerine konuya uygun, anlamlı cümleler ve olaylar yazın. Önceki katkıyı okuyup hikâyeyi tutarlı biçimde devam ettirin. Her turda en az 8 kelimelik bir bölüm yazılması gerekir.</p>
               </section>
             </>
@@ -268,7 +291,12 @@ export default function WordChainRoom({ userId, onBack }) {
                 <div className="word-room-turn-preview"><strong>{unlimitedTurn ? 'Süresiz tur' : turnDuration + ' saniyelik tur'}</strong><span>{unlimitedTurn ? 'Oyuncu, turunu bitir düğmesine basınca sıra geçer.' : 'Süre dolunca otomatik olarak sıradaki oyuncuya geçilir.'}</span></div>
               </section>
               <section className="word-room-form-section">
-                <div className="word-room-form-section-title"><span>04</span><div><h3>Skor ve kurallar</h3><p>Geçerli kelimelerin puanı</p></div></div>
+                <div className="word-room-form-section-title"><span>04</span><div><h3>Toplam oyun süresi</h3><p>Oyun başladığında geri sayım başlar</p></div></div>
+                <label>Oyunun tamamı (saniye)<input type="number" min={MIN_GAME_SECONDS} max={MAX_GAME_SECONDS} step="1" value={gameDuration} onChange={e => setGameDuration(e.target.value)} /><small>60–7200 saniye. Süre dolduğunda oyun otomatik sona erer. Duraklatıldığında bu süre de durur.</small></label>
+                <div className="word-room-turn-preview"><strong>Toplam: {formatDuration(Number(gameDuration) * 1000)}</strong><span>Bu süre, oyuncu başına tur süresinden bağımsızdır.</span></div>
+              </section>
+              <section className="word-room-form-section">
+                <div className="word-room-form-section-title"><span>05</span><div><h3>Skor ve kurallar</h3><p>Geçerli kelimelerin puanı</p></div></div>
                 <label>Her geçerli kelime kaç puan?<input type="number" min="0" max="1000" step="1" value={points} onChange={e => setPoints(e.target.value)} /></label>
                 <label className="word-room-check"><input type="checkbox" checked={uniqueWords} onChange={e => setUniqueWords(e.target.checked)} /> Aynı kelime tekrar kullanılamasın</label>
                 <label>Ek oyun kuralları<textarea rows="3" maxLength="1000" value={rules} onChange={e => setRules(e.target.value)} placeholder="Oyuncuların uyması gereken ek kurallar…" /></label>
@@ -321,6 +349,11 @@ export default function WordChainRoom({ userId, onBack }) {
             </div>
           )}
 
+          <div className="word-room-total-clock">
+            <span>TOPLAM OYUN SÜRESİ</span>
+            <strong>{room.status === 'running' || room.status === 'paused' ? formatDuration(gameRemainingMs) : room.status === 'finished' ? '00:00' : formatDuration(Number(room.total_duration_seconds || 0) * 1000)}</strong>
+            <small>{room.status === 'waiting' ? 'Oyun başladığında geri sayım başlar' : room.status === 'paused' ? 'Oyun duraklatıldı · süre işlemiyor' : room.status === 'finished' ? 'Oyun sona erdi' : 'Oyun için kalan süre'}</small>
+          </div>
           <div className={'word-room-clock ' + (isMyTurn ? 'is-my-turn' : '')}>
             <span>{room.status === 'running' ? 'AKTİF OYUNCU' : 'OYUN DURUMU'}</span>
             <strong>{room.status === 'running' ? (remainingMs == null ? '∞' : (remainingMs / 1000).toFixed(1)) : room.status === 'paused' ? 'DURAKLATILDI' : room.status === 'finished' ? 'BİTTİ' : '—'}</strong>
@@ -402,12 +435,14 @@ export default function WordChainRoom({ userId, onBack }) {
                 <p>Mod: <b>Hikâye Zinciri</b></p>
                 <p>Katılımcı: <b>4 yazar</b></p>
                 <p>Tur süresi: <b>{room.turn_duration_seconds} saniye / kişi</b></p>
+                <p>Toplam oyun: <b>{Math.floor(room.total_duration_seconds / 60)} dk {room.total_duration_seconds % 60 ? room.total_duration_seconds % 60 + ' sn' : ''}</b></p>
                 <p>Her turda en az 8 kelimelik bir hikâye bölümü yazılır.</p>
               </>
             ) : (
               <>
                 <p>Başlangıç kelimesi: <b>{room.chain_seed_word}</b></p>
                 <p>Tur süresi: <b>{room.turn_duration_seconds == null ? 'Süresiz' : room.turn_duration_seconds + ' saniye'}</b></p>
+                <p>Toplam oyun: <b>{Math.floor(room.total_duration_seconds / 60)} dk {room.total_duration_seconds % 60 ? room.total_duration_seconds % 60 + ' sn' : ''}</b></p>
                 <p>Geçerli kelime: <b>{room.points_per_word} puan</b></p>
                 <p>{room.require_unique_words ? 'Kelimeler tekrar kullanılamaz.' : 'Tekrar eden kelimelere izin verilir.'}</p>
                 <p>{room.rules || 'Ek kural belirtilmedi.'}</p>

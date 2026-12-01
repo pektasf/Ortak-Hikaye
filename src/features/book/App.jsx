@@ -1554,6 +1554,7 @@ export default function App() {
       const remaining = stories.filter(item => item.id !== activeStory.id);
       setStories(remaining);
       setActiveStoryId('');
+      try { window.localStorage.removeItem('ortak_roman_active_story'); } catch {}
       setChapters([]); setActiveChapterId('');
       setEditorTitle(''); setEditorContent(''); setEditorDirty(false); setFocusMode(false);
       setNotice('Hikâye ve ona bağlı kayıtlar silindi.');

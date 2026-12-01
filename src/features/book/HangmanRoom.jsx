@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase/client.js';
 import './hangman-room.css';
 
@@ -47,12 +47,18 @@ export default function HangmanRoom({ userId, onBack, initialInviteCode = '', on
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [wordGuess, setWordGuess] = useState('');
+  const [secondsLeft, setSecondsLeft] = useState(20);
+  const expiryRequestRef = useRef('');
 
   const room = roomState?.room || null;
   const players = roomState?.players || [];
   const guesses = roomState?.guesses || [];
   const wordHistory = roomState?.word_history || [];
   const guessedLetters = roomState?.guessed_letters || [];
+  const remainingLetterCounts = roomState?.remaining_letter_counts || {};
+  const wordGuesses = (roomState?.word_guesses || []).filter(item => item.round_number === room?.current_round);
+  const jokerUsed = Boolean(roomState?.joker_used);
   const activePlayer = players.find(player => player.user_id === roomState?.active_player_id);
   const isMyTurn = room?.status === 'running' && roomState?.active_player_id === userId;
   const isModerator = room?.moderator_id === userId;
@@ -111,6 +117,28 @@ export default function HangmanRoom({ userId, onBack, initialInviteCode = '', on
     return () => window.clearInterval(timer);
   }, [roomId, refresh]);
 
+  useEffect(() => {
+    if (room?.status !== 'running' || !room.turn_started_at) return;
+    const updateClock = async () => {
+      const remaining = Math.max(0, 20 - Math.floor((Date.now() - new Date(room.turn_started_at).getTime()) / 1000));
+      setSecondsLeft(remaining);
+      const turnKey = room.turn_started_at;
+      if (remaining === 0 && expiryRequestRef.current !== turnKey) {
+        expiryRequestRef.current = turnKey;
+        const { data, error } = await supabase.rpc('expire_hangman_turn', { p_room_id: roomId });
+        if (!error && data?.expired) {
+          setNotice('Süre doldu. Sıra sonraki oyuncuya geçti.');
+          await refresh(roomId);
+        } else {
+          expiryRequestRef.current = '';
+        }
+      }
+    };
+    updateClock();
+    const clock = window.setInterval(updateClock, 500);
+    return () => window.clearInterval(clock);
+  }, [room?.status, room?.turn_started_at, roomId, refresh]);
+
   const createRoom = async event => {
     event.preventDefault();
     setBusy(true); setNotice('');
@@ -149,16 +177,46 @@ export default function HangmanRoom({ userId, onBack, initialInviteCode = '', on
   };
 
   const guessLetter = async letter => {
-    if (!isMyTurn || busy || usedLetters.has(letter)) return;
+    if (!isMyTurn || busy || (usedLetters.has(letter) && !(Number(remainingLetterCounts[letter] || 0) > 0))) return;
     setBusy(true); setNotice('');
     try {
       const { data, error } = await supabase.rpc('guess_hangman_letter', { p_room_id: roomId, p_letter: letter });
       if (error) throw error;
-      if (data?.round_finished && !data?.finished) setNotice(data?.correct ? 'Kelime bulundu! Sıradaki kelime geliyor.' : 'Bu kelime bulunamadı. Yeni kelimeye geçiliyor.');
+      if (data?.turn_expired) setNotice('Süre doldu. Sıra sonraki oyuncuya geçti.');
+      else if (data?.round_finished && !data?.finished) setNotice(data?.correct ? 'Kelime bulundu! Sıradaki kelime geliyor.' : 'Bu kelime bulunamadı. Yeni kelimeye geçiliyor.');
       else if (data?.finished) setNotice('Oyun tamamlandı. Skor tablosu hazır!');
       else setNotice(data?.correct ? letter + ' harfi kelimede var. +1 puan.' : letter + ' harfi kelimede yok.');
       await refresh(roomId);
     } catch (error) { setNotice(error.message || 'Harf tahmini gönderilemedi.'); }
+    finally { setBusy(false); }
+  };
+
+  const guessWord = async event => {
+    event.preventDefault();
+    if (!isMyTurn || busy || !wordGuess.trim()) return;
+    setBusy(true); setNotice('');
+    try {
+      const { data, error } = await supabase.rpc('guess_hangman_word', { p_room_id: roomId, p_word: wordGuess });
+      if (error) throw error;
+      setWordGuess('');
+      if (data?.turn_expired) setNotice('Süre doldu. Sıra sonraki oyuncuya geçti.');
+      else if (data?.round_finished && !data?.finished) setNotice(data?.correct ? 'Kelimeyi buldun! Yeni tura geçiliyor.' : 'Yanlış kelime tahmini: 1 yanlış hak. Sıra geçti.');
+      else if (data?.finished) setNotice('Oyun tamamlandı. Skor tablosu hazır!');
+      else setNotice(data?.correct ? 'Kelimeyi buldun!' : 'Yanlış kelime tahmini: 1 yanlış hak.');
+      await refresh(roomId);
+    } catch (error) { setNotice(error.message || 'Kelime tahmini gönderilemedi.'); }
+    finally { setBusy(false); }
+  };
+
+  const useJoker = async () => {
+    if (!isMyTurn || busy || jokerUsed) return;
+    setBusy(true); setNotice('');
+    try {
+      const { data, error } = await supabase.rpc('use_hangman_joker', { p_room_id: roomId });
+      if (error) throw error;
+      setNotice(data?.round_finished ? 'Joker kelimeyi tamamladı!' : 'Jokerin açtığı harf gösterildi. Bu oyundaki joker hakkın kullanıldı.');
+      await refresh(roomId);
+    } catch (error) { setNotice(error.message || 'Joker kullanılamadı.'); }
     finally { setBusy(false); }
   };
 
@@ -234,11 +292,11 @@ export default function HangmanRoom({ userId, onBack, initialInviteCode = '', on
         {isFinished && <div className="hangman-result"><strong>{champion?.display_name ? '🏆 ' + champion.display_name + ' oyunu kazandı!' : 'Oyun sona erdi'}</strong><span>{solvedWords} kelime bulundu · {room.total_rounds} tur tamamlandı</span></div>}
         {room.status === 'waiting' && <div className="hangman-waiting"><p>Oyun {room.total_rounds} kelime üzerinden oynanacak. Her turda farklı bir oyuncu ilk tahmine başlayacak.</p>{isModerator && <button className="button" disabled={busy || players.length < 2} onClick={startGame}>Oyunu başlat</button>}</div>}
         {room.status === 'running' && <>
-          <div className="hangman-turn"><span>SIRA</span><strong>{activePlayer?.display_name || 'Oyuncu'}</strong>{isMyTurn && <em>Şimdi senin sıran</em>}</div>
+          <div className="hangman-turn"><span>SIRA</span><strong>{activePlayer?.display_name || 'Oyuncu'}</strong>{isMyTurn && <em>Şimdi senin sıran</em>}<b className="hangman-clock">{secondsLeft} sn</b>{isMyTurn && <small>{room.consecutive_guesses ? 'Son tahmin hakkın' : 'Doğru harf +1 ek tahmin'}</small>}</div>
           <div className="hangman-alphabet" aria-label="Harf tahminleri">
-            {ALPHABET.map(letter => <button key={letter} type="button" disabled={!isMyTurn || busy || usedLetters.has(letter)} className={roundGuessByLetter.has(letter) ? (roundGuessByLetter.get(letter).is_correct ? 'is-correct' : 'is-wrong') : ''} onClick={() => guessLetter(letter)}>{letter}</button>)}
+            {ALPHABET.map(letter => <button key={letter} type="button" disabled={!isMyTurn || busy || (usedLetters.has(letter) && !(Number(remainingLetterCounts[letter] || 0) > 0))} className={roundGuessByLetter.has(letter) ? (roundGuessByLetter.get(letter).is_correct ? 'is-correct' : 'is-wrong') : ''} onClick={() => guessLetter(letter)}>{letter}</button>)}
           </div>
-          <p className="hangman-guidance">{isMyTurn ? 'Bir harf seç. Doğru tahmin +1 puan; kelimeyi bulana ek puan ve hız bonusu.' : 'Sıra sana gelince bir harf seçebilirsin.'}</p>
+          <div className="hangman-actions"><form className="hangman-word-guess" onSubmit={guessWord}><input aria-label="Kelime tahmini" value={wordGuess} onChange={event => setWordGuess(event.target.value)} placeholder="Kelimenin tamamını tahmin et" disabled={!isMyTurn || busy} maxLength={30}/><button type="submit" disabled={!isMyTurn || busy || !wordGuess.trim()}>Tahmin et</button></form><button type="button" className="hangman-joker" onClick={useJoker} disabled={!isMyTurn || busy || jokerUsed}>✦ {jokerUsed ? 'Joker kullanıldı' : 'Joker kullan · 1 harf aç'}</button></div><p className="hangman-guidance">{isMyTurn ? 'Doğru harf +1 puan. Aynı harfi, kelimedeki diğer eşleşmeler için yeniden seçebilirsin.' : 'Sıra sana gelince harf veya kelime tahmini yapabilirsin.'}</p>
         </>}
         {isModerator && room.status !== 'finished' && <button type="button" className="button light hangman-end" disabled={busy} onClick={endGame}>Oyunu bitir</button>}
       </main>
@@ -276,7 +334,7 @@ export default function HangmanRoom({ userId, onBack, initialInviteCode = '', on
 
         <section className="word-room-card">
           <span className="eyebrow">BU TURUN TAHMİNLERİ</span>
-          {roundGuesses.length ? <ol className="hangman-guess-list">{roundGuesses.map((guess,index) => <li key={index}><b className={guess.is_correct ? 'is-correct' : 'is-wrong'}>{guess.letter}</b><span>{guess.display_name}</span><small>{guess.is_correct ? '+1 puan' : 'Yanlış'}</small></li>)}</ol> : <p className="word-room-empty">Bu turda henüz tahmin yapılmadı.</p>}
+          {roundGuesses.length || wordGuesses.length ? <ol className="hangman-guess-list">{[...roundGuesses.map(guess => ({...guess,display:guess.letter})),...wordGuesses.map(guess => ({...guess,display:guess.word}))].sort((a,b) => new Date(a.created_at)-new Date(b.created_at)).map((guess,index) => <li key={index}><b className={guess.is_correct ? 'is-correct' : 'is-wrong'}>{guess.display}</b><span>{guess.display_name}</span><small>{guess.is_correct ? 'Doğru' : 'Yanlış'}</small></li>)}</ol> : <p className="word-room-empty">Bu turda henüz tahmin yapılmadı.</p>}
           <small>{currentCorrect} doğru harf · {currentWrong} yanlış harf</small>
         </section>
       </aside>

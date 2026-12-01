@@ -1,7 +1,6 @@
 const APP_VIEWS = new Set([
   'home',
   'workspace',
-  'blogs',
   'reader',
   'discover',
   'profile',

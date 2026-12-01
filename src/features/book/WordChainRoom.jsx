@@ -10,7 +10,7 @@ const MAX_TURN_SECONDS = 300;
 const MIN_GAME_SECONDS = 60;
 const MAX_GAME_SECONDS = 7200;
 
-export default function WordChainRoom({ userId, onBack, initialInviteCode = '', onInviteConsumed = () => {} }) {
+export default function WordChainRoom({ userId, onBack, onOpenHangman = () => {}, initialInviteCode = '', onInviteConsumed = () => {} }) {
   const [roomId, setRoomId] = useState(() => { try { return window.localStorage.getItem('ortak_roman_word_game_room') || ''; } catch { return ''; } });
   const [roomState, setRoomState] = useState(null);
   const [title, setTitle] = useState('Canlı Kelime Zinciri');
@@ -313,6 +313,7 @@ export default function WordChainRoom({ userId, onBack, initialInviteCode = '', 
         <span className="eyebrow">CANLI OYUN MODU</span>
         <h1>Canlı Oyunlar</h1>
         <p>Kelime zinciri, hikâye zinciri veya Adam Asmaca oynayın.</p>
+        <button type="button" className="button light hangman-launch" onClick={onOpenHangman}>Adam Asmaca oyna <span aria-hidden="true">↗</span></button>
       </div>
 
       {pendingInvites.length > 0 && <section className="word-room-lobby-section"><div className="word-room-section-title"><h2>Bekleyen oyun davetleri</h2><span>{pendingInvites.length} davet</span></div>{pendingInvites.map(invite => <article className="word-room-lobby-item" key={invite.invite_id}><div><strong>{invite.title}</strong><small>{invite.inviter_name} seni {invite.game_mode === "story_chain" ? "Hikâye Zinciri" : "Kelime Zinciri"} oyununa çağırıyor · {invite.invite_code}</small></div><button type="button" className="button light" disabled={busy} onClick={() => respondInvite(invite,false)}>Reddet</button><button type="button" className="button" disabled={busy} onClick={() => respondInvite(invite,true)}>Katıl</button></article>)}</section>}

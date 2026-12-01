@@ -86,7 +86,7 @@ export default function WordChainRoom({ userId, onBack }) {
     if (!Number.isInteger(count) || count < 2 || count > MAX_PLAYERS) {
       setNotice('Oyuncu sayısı 2–50 arasında olmalı.'); return;
     }
-    if (!cleanSeed || cleanSeed.length > 40 || !/^\\p{L}+$/u.test(cleanSeed)) {
+    if (!cleanSeed || cleanSeed.length > 40 || !/^\p{L}+$/u.test(cleanSeed)) {
       setNotice('Başlangıç kelimesi yalnızca harflerden oluşan tek bir kelime olmalı.'); return;
     }
     if (duration !== null && (!Number.isInteger(duration) || duration < MIN_TURN_SECONDS || duration > MAX_TURN_SECONDS)) {

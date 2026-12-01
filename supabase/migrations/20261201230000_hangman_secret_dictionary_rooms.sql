@@ -163,7 +163,7 @@ begin
   if char_length(v_letter)<>1 or v_letter !~ '^[A-ZÇĞİÖŞÜ]$' then raise exception 'Tek bir Türkçe harf seçmelisin.'; end if;
   select * into v_secret from private.hangman_room_secrets where room_id=p_room_id for update;
   if v_letter=any(v_secret.guessed_letters) then raise exception 'Bu harf zaten tahmin edildi.'; end if;
-  v_correct:=position(lower(v_letter) in lower(v_secret.secret_word))>0;
+  v_correct:=position(v_letter in upper(v_secret.secret_word))>0;
   update private.hangman_room_secrets set guessed_letters=array_append(guessed_letters,v_letter) where room_id=p_room_id;
   insert into public.hangman_room_guesses(room_id,player_id,letter,is_correct) values(p_room_id,auth.uid(),v_letter,v_correct);
   if v_correct then update public.hangman_room_players set score=score+1 where room_id=p_room_id and user_id=auth.uid(); end if;
@@ -204,3 +204,83 @@ grant execute on function public.start_hangman_room(uuid) to authenticated;
 grant execute on function public.get_hangman_room_status(uuid) to authenticated;
 grant execute on function public.guess_hangman_letter(uuid,text) to authenticated;
 grant execute on function public.end_hangman_room(uuid) to authenticated;
+
+
+-- Each player's turn has one fixed starting letter and at most three words.
+create or replace function public.submit_word_chain_room_word(p_room_id uuid, p_word text)
+returns jsonb language plpgsql security definer set search_path=public,private as $function$
+declare
+  v_room public.word_chain_rooms%rowtype;
+  v_count integer;
+  v_player_id uuid;
+  v_word text;
+  v_normalized text;
+  v_previous text;
+  v_previous_normalized text;
+  v_required_letter text;
+  v_points integer;
+  v_slot integer;
+  v_turn_number integer;
+  v_word_index integer;
+  v_first_turn_word text;
+begin
+  if auth.uid() is null then raise exception 'Önce giriş yapmalısın.'; end if;
+  perform private.advance_word_chain_room(p_room_id);
+  select * into v_room from public.word_chain_rooms where id=p_room_id for update;
+  if not found or v_room.status<>'running' then raise exception 'Oyun şu anda kelime kabul etmiyor.'; end if;
+
+  select count(*)::integer into v_count from public.word_chain_room_players where room_id=p_room_id and is_active=true;
+  select user_id into v_player_id from public.word_chain_room_players
+  where room_id=p_room_id and position=v_room.current_turn_position and is_active=true;
+  if v_player_id is distinct from auth.uid() then raise exception 'Şu an başka bir oyuncunun sırası.'; end if;
+  if v_room.turn_deadline_at is not null and now()>=v_room.turn_deadline_at then
+    raise exception 'Tur süren doldu; sıradaki oyuncuya geçildi.';
+  end if;
+
+  v_word:=btrim(coalesce(p_word,''));
+  if v_word='' or char_length(v_word)>40 or v_word !~ '^[[:alpha:]]+$' then
+    raise exception 'Yalnızca tek bir kelime yazabilirsin (1–40 harf).';
+  end if;
+  v_normalized:=private.normalize_word_chain_word(v_word);
+  if not exists(select 1 from public.word_chain_dictionary_cache d
+    where d.normalized_word=v_normalized and d.is_valid=true and d.expires_at>now()) then
+    raise exception 'Bu kelime TDK Güncel Türkçe Sözlükte doğrulanmadı. Sözlük bağlantısı yoksa tekrar deneyebilirsin.';
+  end if;
+  if v_room.require_unique_words and exists(select 1 from public.word_chain_room_entries e
+    where e.room_id=p_room_id and private.normalize_word_chain_word(e.word)=v_normalized) then
+    raise exception 'Bu kelime daha önce kullanıldı; başka bir kelime seç.';
+  end if;
+
+  v_turn_number:=(v_room.current_round-1)*v_count+v_room.current_turn_position;
+  select count(*)::integer+1 into v_word_index from public.word_chain_room_entries
+  where room_id=p_room_id and turn_number=v_turn_number;
+  if v_word_index>3 then raise exception 'Bir turda en fazla 3 kelime yazabilirsin.'; end if;
+
+  if v_word_index=1 then
+    select word into v_previous from public.word_chain_room_entries
+    where room_id=p_room_id and word is not null order by slot_number desc limit 1;
+    v_previous:=coalesce(v_previous,v_room.chain_seed_word);
+    v_previous_normalized:=regexp_replace(private.normalize_word_chain_word(v_previous),'[^[:alpha:]]','','g');
+    v_required_letter:=right(v_previous_normalized,1);
+  else
+    select word into v_first_turn_word from public.word_chain_room_entries
+    where room_id=p_room_id and turn_number=v_turn_number and word is not null
+    order by word_index_in_turn asc,slot_number asc limit 1;
+    v_required_letter:=left(regexp_replace(private.normalize_word_chain_word(v_first_turn_word),'[^[:alpha:]]','','g'),1);
+  end if;
+
+  if left(v_normalized,1)<>v_required_letter then
+    raise exception using message='Bu turdaki bütün kelimeler "'||upper(v_required_letter)||'" harfiyle başlamalı.';
+  end if;
+
+  v_slot:=v_room.current_slot+1;
+  v_points:=v_room.points_per_word;
+  insert into public.word_chain_room_entries(room_id,slot_number,player_id,player_word_number,word,points,submitted_at,turn_number,word_index_in_turn)
+  values(p_room_id,v_slot,auth.uid(),v_word,v_word,v_points,now(),v_turn_number,v_word_index);
+  update public.word_chain_room_players set score=score+v_points where room_id=p_room_id and user_id=auth.uid() and is_active=true;
+  update public.word_chain_rooms set current_slot=v_slot,updated_at=now() where id=p_room_id;
+  return jsonb_build_object('accepted',true,'points',v_points,'slot',v_slot,'word_index_in_turn',v_word_index,'max_words_per_turn',3);
+end;
+$function$;
+revoke all on function public.submit_word_chain_room_word(uuid,text) from public,anon;
+grant execute on function public.submit_word_chain_room_word(uuid,text) to authenticated;

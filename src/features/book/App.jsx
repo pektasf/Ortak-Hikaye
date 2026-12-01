@@ -2495,7 +2495,7 @@ export default function App() {
                   <textarea rows={3} maxLength={1200} value={newStoryTheme} onChange={e=>setNewStoryTheme(e.target.value)} placeholder="Yazarların etrafında buluşacağı konu veya dünya (isteğe bağlı)" aria-label="Eser konusu ve teması"/>
                 </label>
                 <label className="workspace-create-field workspace-create-field-limit">Toplam kelime sınırı
-                  <input type="number" min="0" max="1000000" step="100" value={newStoryTargetWords} onChange={e=>setNewStoryTargetWords(e.target.value)}/>
+                  <input type="number" min="0" max="1000000" step="1" value={newStoryTargetWords} onChange={e=>setNewStoryTargetWords(e.target.value)}/>
                   <small>0 = sınırsız</small>
                 </label>
                 {newStoryWritingMode === 'word_chain' && <div className="word-chain-config workspace-create-chain">

@@ -328,7 +328,7 @@ export default function WordChainRoom({ userId, onBack }) {
     <section className="word-room-page">
       <div className="word-room-heading">
         <button type="button" className="text-button" onClick={() => { setRoomId(''); setRoomState(null); }}>← Oda ekranına dön</button>
-        <span className="eyebrow">{isStoryMode ? 'HİKÂYE ZİNCİRİ' : 'CANLI KELİME ZİNCİRİ'} · {room.invite_code}</span>
+        <div className="word-room-invite-code"><span>{isStoryMode ? 'HİKÂYE ZİNCİRİ DAVET KODU' : 'CANLI KELİME ZİNCİRİ DAVET KODU'}</span><strong>{room.invite_code}</strong><small>Arkadaşların bu kodu “Bir oyuna katıl” alanına girebilir.</small></div>
         <h1>{room.title}</h1>
         <p>{statusLabel} · Tur {roomState.current_round || 1}</p>
       </div>

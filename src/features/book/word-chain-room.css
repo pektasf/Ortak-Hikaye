@@ -190,3 +190,6 @@
   .word-room-timeline ol li .word-room-word-value{grid-column:2 / 4;grid-row:2}
   .word-room-timeline ol li em{grid-column:3;grid-row:1}
 }
+
+.hangman-launch{display:inline-flex;align-items:center;gap:10px;margin-top:16px;min-height:44px}
+.hangman-launch span{font-size:1.1rem}

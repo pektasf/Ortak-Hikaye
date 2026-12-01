@@ -15,6 +15,7 @@ import '../../styles/reader-experience.css';
 import '../../styles/reader-book-flow.css';
 import '../../styles/editorial-theme.css';
 import '../../styles/atelier-reference.css';
+import '../../styles/admin-moderation.css';
 import { findReaderAuthorBlock, findReaderParagraphOffset, getReaderParagraphCredits } from './reader-attribution.js';
 import { normalizeWriterPaste } from './writer-input.js';
 import { readWriterCanvasBlocks, validateWriterBlockOwnership, mergeProtectedBlocksForDraft } from './writer-blocks.js';

@@ -255,7 +255,7 @@ begin
   select * into v_room from public.hangman_rooms where id=p_room_id for update;
   if not found then raise exception 'Oyun odası bulunamadı.'; end if;
 
-  if v_room.round_reveal_until is not null and v_room.round_reveal_until <= clock_timestamp() then
+  if v_room.status='running' and v_room.round_reveal_until is not null and v_room.round_reveal_until <= clock_timestamp() then
     if v_room.current_round < v_room.total_rounds then
       select * into v_next_word
       from private.hangman_dictionary d

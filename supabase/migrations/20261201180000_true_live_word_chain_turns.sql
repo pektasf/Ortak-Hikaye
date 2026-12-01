@@ -1,4 +1,16 @@
 -- Convert the independent room into a true multi-word, timed-or-unlimited word-chain game.
+-- Normalize Turkish dotted/dotless I and other Turkish letters consistently,
+-- regardless of the database's default collation.
+create or replace function private.normalize_word_chain_word(p_word text)
+returns text
+language sql
+immutable
+set search_path=pg_catalog
+as $
+  select lower(translate(coalesce(p_word,''),'İIÇĞÖŞÜ','iıçğöşü'));
+$;
+revoke all on function private.normalize_word_chain_word(text) from public,anon,authenticated;
+
 alter table public.word_chain_rooms
   add column if not exists chain_seed_word text not null default 'başlangıç',
   add column if not exists turn_duration_seconds integer,
@@ -224,17 +236,17 @@ begin
   if v_word='' or char_length(v_word)>40 or v_word !~ '^[[:alpha:]]+$' then
     raise exception 'Yalnızca tek bir kelime yazabilirsin (1–40 harf).';
   end if;
-  v_normalized:=lower(v_word);
+  v_normalized:=private.normalize_word_chain_word(v_word);
 
   if v_room.require_unique_words and exists(
     select 1 from public.word_chain_room_entries e
-    where e.room_id=p_room_id and lower(e.word)=v_normalized
+    where e.room_id=p_room_id and private.normalize_word_chain_word(e.word)=v_normalized
   ) then raise exception 'Bu kelime daha önce kullanıldı; başka bir kelime seç.'; end if;
 
   select word into v_previous from public.word_chain_room_entries
   where room_id=p_room_id and word is not null order by slot_number desc limit 1;
   v_previous:=coalesce(v_previous,v_room.chain_seed_word);
-  v_previous_normalized:=regexp_replace(lower(v_previous),'[^[:alpha:]]','','g');
+  v_previous_normalized:=regexp_replace(private.normalize_word_chain_word(v_previous),'[^[:alpha:]]','','g');
   if left(v_normalized,1)<>right(v_previous_normalized,1) then
     raise exception 'Kelimenin ilk harfi zincirin son harfi olan "'||right(v_previous_normalized,1)||'" olmalı.';
   end if;
@@ -335,7 +347,7 @@ begin
     'active_player_id',v_active,'active_player_name',v_name,
     'remaining_ms',v_remaining,'total_slots',null,'slot_duration_ms',null,
     'current_round',v_room.current_round,'current_turn_position',v_room.current_turn_position,
-    'chain_current_word',v_last_word,'chain_next_letter',right(regexp_replace(lower(v_last_word),'[^[:alpha:]]','','g'),1)
+    'chain_current_word',v_last_word,'chain_next_letter',right(regexp_replace(private.normalize_word_chain_word(v_last_word),'[^[:alpha:]]','','g'),1)
   );
 end;
 $$;

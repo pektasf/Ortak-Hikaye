@@ -544,8 +544,11 @@ export default function App() {
       const restricted = Boolean(restriction && (!restriction.expires_at || new Date(restriction.expires_at).getTime() > Date.now()));
       const pendingGameInvite = window.localStorage.getItem('ortak_roman_word_game_invite');
       const savedGameRoom = window.localStorage.getItem('ortak_roman_word_game_room');
-      const allowed = !restricted && (['owner', 'moderator'].includes(nextRole) || Boolean(memberships?.length) || Boolean(pendingGameInvite || savedGameRoom));
-      if (pendingGameInvite || savedGameRoom) setView('word-game');
+      const pendingHangmanInvite = window.localStorage.getItem('ortak_roman_hangman_invite');
+      const savedHangmanRoom = window.localStorage.getItem('ortak_roman_hangman_room');
+      const allowed = !restricted && (['owner', 'moderator'].includes(nextRole) || Boolean(memberships?.length) || Boolean(pendingGameInvite || savedGameRoom || pendingHangmanInvite || savedHangmanRoom));
+      if (pendingHangmanInvite || savedHangmanRoom) setView('hangman-game');
+      else if (pendingGameInvite || savedGameRoom) setView('word-game');
       setRole(nextRole);
       setAuthorized(allowed);
       if (profile?.display_name && profile.display_name !== 'Yazar') setName(profile.display_name);
@@ -869,16 +872,19 @@ export default function App() {
   async function signIn(event) {
     event.preventDefault();
     const storyInvite = window.localStorage.getItem('ortak_roman_story_invite');
+    const hangmanInvite = window.localStorage.getItem('ortak_roman_hangman_invite');
+    const wordGameInvite = window.localStorage.getItem('ortak_roman_word_game_invite');
     const bootstrap = window.localStorage.getItem('ortak_roman_bootstrap') === '1';
     const normalizedEmail = email.trim().toLowerCase();
     if (!normalizedEmail) { setNotice('Devam etmek için e-posta adresini yazmalısın.'); return; }
     setBusy(true);
     const redirect = new URL(window.location.origin + window.location.pathname);
     if (storyInvite) redirect.searchParams.set('story_invite', storyInvite);
+    if (hangmanInvite) redirect.searchParams.set('hangman_invite', hangmanInvite);
     if (bootstrap) redirect.searchParams.set('setup', '1');
     const { error } = await supabase.auth.signInWithOtp({
       email: normalizedEmail,
-      options: { emailRedirectTo: redirect.toString(), shouldCreateUser: Boolean(storyInvite), data: storyInvite ? { name: name.trim() || 'Yazar' } : undefined }
+      options: { emailRedirectTo: redirect.toString(), shouldCreateUser: Boolean(storyInvite || hangmanInvite || wordGameInvite || bootstrap), data: (storyInvite || hangmanInvite || wordGameInvite) ? { name: name.trim() || 'Yazar' } : undefined }
     });
     if (error) setNotice('Giriş bağlantısı gönderilemedi: ' + error.message);
     else setNotice(storyInvite ? 'Hikâye davetiyle hesabını doğrulaman için giriş bağlantısı e-posta adresine gönderildi. Bağlantıyı başka bir cihazda açsan da davetin korunur.' : 'Hesabına giriş bağlantısı e-posta adresine gönderildi. Bağlantıyı açtığında aynı hesabın ve hikâyelerin yüklenecek.');

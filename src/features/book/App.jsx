@@ -250,6 +250,12 @@ export default function App() {
   const [navOpen, setNavOpen] = useState(false);
   const [theme, setTheme] = useState(() => { try { return window.localStorage.getItem('ortak_roman_theme') === 'dark' ? 'dark' : 'light'; } catch { return 'light'; } });
   useEffect(() => { setNavOpen(false); }, [view]);
+  useEffect(() => {
+    if (!bookSettingsOpen) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = previousOverflow; };
+  }, [bookSettingsOpen]);
   useEffect(() => { if (view === 'feed' && session?.user?.id) loadAuthorPosts(null); }, [view, session?.user?.id]);
   useEffect(() => {
     if (!session?.user?.id || !['feed', 'profile'].includes(view)) return;
@@ -2338,10 +2344,19 @@ export default function App() {
           </div>
         </section>
         {role === 'owner' && bookSettingsOpen && <div className="book-settings-overlay" role="presentation" onMouseDown={e => {if(e.target===e.currentTarget){if(settingsDirty && !window.confirm('Kaydedilmemiş kitap ayarların var. Değişiklikleri atmadan kapatmak istiyor musun?')) return;setBookSettingsOpen(false);}}}>
-          <section className="book-settings-dialog" role="dialog" aria-modal="true" aria-labelledby="book-settings-title" aria-describedby="book-settings-description" onKeyDown={e => {if(e.key==='Escape'){if(settingsDirty && !window.confirm('Kaydedilmemiş kitap ayarların var. Değişiklikleri atmadan kapatmak istiyor musun?')) return;setBookSettingsOpen(false);}}}>
+          <section className="book-settings-dialog" role="dialog" aria-modal="true" aria-labelledby="book-settings-title" aria-describedby="book-settings-description" onKeyDown={e => {
+              if(e.key==='Escape'){if(settingsDirty && !window.confirm('Kaydedilmemiş kitap ayarların var. Değişiklikleri atmadan kapatmak istiyor musun?')) return;setBookSettingsOpen(false);return;}
+              if(e.key==='Tab'){
+                const items=Array.from(e.currentTarget.querySelectorAll('button:not([disabled]),input:not([disabled]),textarea:not([disabled]),select:not([disabled]),a[href]'));
+                if(!items.length)return;
+                const first=items[0],last=items[items.length-1];
+                if(e.shiftKey && document.activeElement===first){e.preventDefault();last.focus();}
+                else if(!e.shiftKey && document.activeElement===last){e.preventDefault();first.focus();}
+              }
+            }}>
             <header className="book-settings-header">
               <div><span className="eyebrow">YÖNETİM MERKEZİ / KİTAP</span><h2 id="book-settings-title">Kitap ayarları</h2><p id="book-settings-description">Eserinin kimliğini ve bütün hikâyeler için geçerli sınırları yönet.</p></div>
-              <button type="button" className="book-settings-close" aria-label="Kitap ayarlarını kapat" onClick={() => {if(settingsDirty && !window.confirm('Kaydedilmemiş kitap ayarların var. Değişiklikleri atmadan kapatmak istiyor musun?')) return;setBookSettingsOpen(false);}}>×</button>
+              <button type="button" className="book-settings-close" autoFocus aria-label="Kitap ayarlarını kapat" onClick={() => {if(settingsDirty && !window.confirm('Kaydedilmemiş kitap ayarların var. Değişiklikleri atmadan kapatmak istiyor musun?')) return;setBookSettingsOpen(false);}}>×</button>
             </header>
             <form className="book-settings-form" onSubmit={saveBookSettings}>
               <div className="book-settings-main">

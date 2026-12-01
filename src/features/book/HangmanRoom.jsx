@@ -272,7 +272,7 @@ export default function HangmanRoom({ userId, onBack, initialInviteCode = '', on
         <label>Oyuncu sayısı<select value={playerLimit} onChange={event => setPlayerLimit(Number(event.target.value))}>{[2,3,4,5,6,7,8].map(value => <option key={value} value={value}>{value} oyuncu</option>)}</select></label>
         <label>Kelime kategorisi<select value={categoryFilter} onChange={event => setCategoryFilter(event.target.value)}>{HANGMAN_CATEGORIES.map(category => <option key={category} value={category}>{category}</option>)}</select></label>
         <label>Oyun uzunluğu<select value={totalRounds} onChange={event => setTotalRounds(Number(event.target.value))}><option value={3}>3 kelime · Kısa</option><option value={5}>5 kelime · Standart</option><option value={10}>10 kelime · Uzun mücadele</option></select></label>
-        <div className="hangman-scoring-note"><strong>Puanlama</strong><span>Doğru harf +1 · Kelimeyi bulan +8 · Hız bonusu en fazla +5</span></div>
+        <div className="hangman-scoring-note"><strong>Puanlama</strong><span>Doğru harf +1 · Kelimeyi bulan +8 · Hız bonusu +5’e kadar · Yanlış kelime −1</span></div>
         <button className="button" disabled={busy}>Odayı oluştur</button>
       </form>
       <form className="word-room-card" onSubmit={joinRoom}>

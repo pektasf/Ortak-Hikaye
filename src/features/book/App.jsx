@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase/client.js';
 import { words } from '../../lib/text.js';
 import SetupScreen from '../../components/setup/SetupScreen.jsx';
@@ -150,6 +150,7 @@ function measureBookPages(value, element, authorBlocks = []) {
 export default function App() {
   const [session, setSession] = useState(null);
   const [authorized, setAuthorized] = useState(false);
+  const [wordGameInviteCode, setWordGameInviteCode] = useState('');
   const [role, setRole] = useState('writer');
   const [email, setEmail] = useState('');
   const [accountEmail, setAccountEmail] = useState('');
@@ -245,9 +246,10 @@ export default function App() {
   const [writingPresenceReady, setWritingPresenceReady] = useState(false);
   const [loadingChapterContent, setLoadingChapterContent] = useState(false);
   const [lockNotice, setLockNotice] = useState('');
-  const [view, setView] = useState(() => { try { const saved = window.localStorage.getItem('ortak_roman_view'); return ['home','workspace','reader','discover','profile','feed','admin','word-game'].includes(saved) ? saved : 'home'; } catch { return 'home'; } });
+  const [view, setView] = useState(() => { try { const saved = window.localStorage.getItem('ortak_roman_view'); return window.localStorage.getItem('ortak_roman_word_game_invite') || window.localStorage.getItem('ortak_roman_word_game_room') ? 'word-game' : ['home','workspace','reader','discover','profile','feed','admin','word-game'].includes(saved) ? saved : 'home'; } catch { return 'home'; } });
   const [navOpen, setNavOpen] = useState(false);
   const [theme, setTheme] = useState(() => { try { return window.localStorage.getItem('ortak_roman_theme') === 'dark' ? 'dark' : 'light'; } catch { return 'light'; } });
+  const consumeWordGameInvite = useCallback(() => { setWordGameInviteCode(''); try { window.localStorage.removeItem('ortak_roman_word_game_invite'); } catch {} }, []);
   useEffect(() => { setNavOpen(false); }, [view]);
   useEffect(() => { if (view === 'feed' && session?.user?.id) loadAuthorPosts(null); }, [view, session?.user?.id]);
   useEffect(() => {
@@ -494,9 +496,12 @@ export default function App() {
     const params = new URLSearchParams(window.location.search);
     const storyInvite = params.get('story_invite');
     const setup = params.get('setup');
+    const wordGameInvite = params.get('word_invite');
     if (storyInvite) window.localStorage.setItem('ortak_roman_story_invite', storyInvite);
+    if (wordGameInvite) { window.localStorage.removeItem('ortak_roman_word_game_room'); window.localStorage.setItem('ortak_roman_word_game_invite', wordGameInvite.toUpperCase()); setWordGameInviteCode(wordGameInvite.toUpperCase()); setView('word-game'); }
+    else if (window.localStorage.getItem('ortak_roman_word_game_room')) setView('word-game');
     if (setup === '1') window.localStorage.setItem('ortak_roman_bootstrap', '1');
-    if (storyInvite || setup) window.history.replaceState({}, '', window.location.pathname);
+    if (storyInvite || setup || wordGameInvite) window.history.replaceState({}, '', window.location.pathname);
     if (!supabase) return;
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_, value) => setSession(value));
@@ -531,7 +536,10 @@ export default function App() {
       if (restrictionError) setNotice('Hesap durumu kontrol edilemedi: ' + restrictionError.message);
       const nextRole = profile?.role || 'writer';
       const restricted = Boolean(restriction && (!restriction.expires_at || new Date(restriction.expires_at).getTime() > Date.now()));
-      const allowed = !restricted && (['owner', 'moderator'].includes(nextRole) || Boolean(memberships?.length));
+      const pendingGameInvite = window.localStorage.getItem('ortak_roman_word_game_invite');
+      const savedGameRoom = window.localStorage.getItem('ortak_roman_word_game_room');
+      const allowed = !restricted && (['owner', 'moderator'].includes(nextRole) || Boolean(memberships?.length) || Boolean(pendingGameInvite || savedGameRoom));
+      if (pendingGameInvite || savedGameRoom) setView('word-game');
       setRole(nextRole);
       setAuthorized(allowed);
       if (profile?.display_name && profile.display_name !== 'Yazar') setName(profile.display_name);
@@ -1852,9 +1860,11 @@ export default function App() {
         <section className="panel login-panel">
           <div className="login-panel-mark">✦</div><span className="eyebrow">DAVETLİ YAZARLAR İÇİN</span>
           <h2>Hikâyeye katıl.</h2>
-          <p>{window.localStorage.getItem('ortak_roman_story_invite')
-            ? 'Davetini e-posta hesabına bağla. Böylece aynı hesapla farklı cihazlardan da hikâyene erişebilirsin.'
-            : 'E-posta adresinle güvenli giriş bağlantısı al. Her cihazda aynı hesabını kullan.'}</p>
+          <p>{window.localStorage.getItem('ortak_roman_word_game_invite')
+            ? 'Bir canlı oyun daveti aldın. E-posta hesabınla giriş yap; davet seni doğrudan oyun odasına götürecek.'
+            : window.localStorage.getItem('ortak_roman_story_invite')
+              ? 'Davetini e-posta hesabına bağla. Böylece aynı hesapla farklı cihazlardan da hikâyene erişebilirsin.'
+              : 'E-posta adresinle güvenli giriş bağlantısı al. Her cihazda aynı hesabını kullan.'}</p>
           <form onSubmit={signIn} className="login-form">
             {window.localStorage.getItem('ortak_roman_story_invite') && <>
               <label htmlFor="login-name">YAZAR ADIN (İSTEĞE BAĞLI)</label>
@@ -2148,7 +2158,7 @@ export default function App() {
             </article>)}</div>
             {!filteredAuthors.length && <div className="chapter-empty"><span>✦</span><h2>{discoverFilter === 'following' ? 'Henüz takip ettiğin bir yazar yok.' : 'Henüz eşleşen yazar yok.'}</h2><p>{discoverFilter === 'following' ? 'Tüm yazarlar sekmesinden kalemini beğendiğin kişileri takip edebilirsin.' : 'Başka bir isimle ara veya topluluğa yeni yazarlar davet et.'}</p></div>}
           </section>;
-        })() : view === 'word-game' ? <WordChainRoom userId={userId} onBack={() => setView('home')} /> : view === 'reader' ? <section className={'reader-page' + (readerFocusMode ? ' reader-focus-mode' : '')}>
+        })() : view === 'word-game' ? <WordChainRoom userId={userId} initialInviteCode={wordGameInviteCode || window.localStorage.getItem('ortak_roman_word_game_invite') || ''} onInviteConsumed={consumeWordGameInvite} onBack={() => setView('home')} /> : view === 'reader' ? <section className={'reader-page' + (readerFocusMode ? ' reader-focus-mode' : '')}>
           <div className="reader-topline"><button className="text-button" onClick={() => setView('workspace')}>← Çalışma alanı</button><span className="eyebrow">ORTAK ROMAN · KİTAP OKUYUCU</span><button className="text-button" onClick={() => setView('home')}>Kitaplığıma dön</button></div>
           {readerCoverOpen && <div className="reader-toolbar">
             {stories.length > 1 && <label className="reader-select-field"><span>ESER</span><select value={activeStoryId} onChange={e=>{setActiveStoryId(e.target.value);setReadingIndex(0);setReaderPageIndex(0);}}>{stories.map(story=><option key={story.id} value={story.id}>{story.title}</option>)}</select></label>}

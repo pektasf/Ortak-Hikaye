@@ -126,3 +126,30 @@
 .word-room-total-clock span{color:var(--muted,#777);font-size:.7rem;font-weight:800;letter-spacing:.13em}
 .word-room-total-clock strong{font:700 clamp(1.8rem,4vw,2.5rem)/1.1 Georgia,serif;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
 .word-room-total-clock small{color:var(--muted,#777);font-size:.78rem}
+
+
+/* Make the room invite code unmistakable */
+.word-room-invite-code{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;width:fit-content;max-width:100%;margin:16px 0 18px;padding:14px 20px;border:2px solid var(--accent,#9c7048);border-radius:16px;background:color-mix(in srgb,var(--accent,#9c7048) 8%,var(--panel,#fff))}
+.word-room-invite-code>span{flex-basis:100%;color:var(--accent,#9c7048);font-size:.76rem;font-weight:800;letter-spacing:.12em}
+.word-room-invite-code>strong{font:800 clamp(2.25rem,6vw,3.25rem)/1 monospace;letter-spacing:.2em;color:var(--ink,#24231f)}
+.word-room-invite-code>small{align-self:center;color:var(--muted,#777);font-size:.82rem;line-height:1.4}
+@media(max-width:600px){.word-room-invite-code{width:100%;gap:8px;padding:14px 16px}.word-room-invite-code>strong{font-size:2.35rem}.word-room-invite-code>small{flex-basis:100%}}
+
+
+/* Game invites, share links, durable resume and completed-game archive */
+.word-room-lobby-section,.word-room-lobby-history{margin:22px 0;padding:22px;background:var(--panel,#fff);border:1px solid var(--line,#e5e0d6);border-radius:16px}
+.word-room-lobby-item,.word-room-history-item,.word-room-author-result{display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--line,#eee)}
+.word-room-lobby-item>div,.word-room-history-item>div{display:grid;gap:4px;flex:1;min-width:0}
+.word-room-lobby-item small,.word-room-history-item small,.word-room-author-invites>small{color:var(--muted,#777);font-size:.82rem;line-height:1.45}
+.word-room-author-invites{margin-top:14px}
+.word-room-author-invites h2{margin:8px 0 14px;font:600 1.2rem Georgia,serif}
+.word-room-author-search{display:flex;gap:8px;margin-bottom:12px}
+.word-room-author-search input{flex:1;min-width:0;padding:11px;border:1px solid var(--line,#ddd5c8);border-radius:9px;background:var(--surface,#fff);color:inherit}
+.word-room-author-result>span{flex:1}
+.word-room-result{padding:22px;margin:18px 0;border:1px solid var(--accent,#9c7048);border-radius:16px;background:color-mix(in srgb,var(--accent,#9c7048) 7%,var(--panel,#fff))}
+.word-room-result h2{font:600 1.5rem Georgia,serif;margin:8px 0}
+.word-room-result>p{color:var(--muted,#777);font-size:.86rem}
+.word-room-result ol{list-style:none;margin:12px 0 0;padding:0}
+.word-room-result li{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--line,#e5e0d6)}
+.word-room-result li strong{flex:1}
+@media(max-width:600px){.word-room-invite-code{width:100%;padding:14px}.word-room-invite-code>strong{font-size:2.35rem}.word-room-lobby-item,.word-room-history-item{flex-wrap:wrap}.word-room-lobby-item>div,.word-room-history-item>div{flex-basis:100%}.word-room-author-search{flex-direction:column}}

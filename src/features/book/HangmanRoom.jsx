@@ -175,7 +175,7 @@ export default function HangmanRoom({ userId, onBack, initialInviteCode = '', on
   };
 
   const guessLetter = async letter => {
-    if (!isMyTurn || busy || (Number(remainingLetterCounts[letter]) <= 0 && usedLetters.has(letter))) return;
+    if (!isMyTurn || busy || (usedLetters.has(letter) && !(Number(remainingLetterCounts[letter] || 0) > 0))) return;
     setBusy(true); setNotice('');
     try {
       const { data, error } = await supabase.rpc('guess_hangman_letter', { p_room_id: roomId, p_letter: letter });
@@ -292,7 +292,7 @@ export default function HangmanRoom({ userId, onBack, initialInviteCode = '', on
         {room.status === 'running' && <>
           <div className="hangman-turn"><span>SIRA</span><strong>{activePlayer?.display_name || 'Oyuncu'}</strong>{isMyTurn && <em>Şimdi senin sıran</em>}<b className="hangman-clock">{secondsLeft} sn</b>{isMyTurn && <small>{room.consecutive_guesses ? 'Son tahmin hakkın' : 'Doğru harf +1 ek tahmin'}</small>}</div>
           <div className="hangman-alphabet" aria-label="Harf tahminleri">
-            {ALPHABET.map(letter => <button key={letter} type="button" disabled={!isMyTurn || busy || (Number(remainingLetterCounts[letter]) <= 0 && usedLetters.has(letter))} className={roundGuessByLetter.has(letter) ? (roundGuessByLetter.get(letter).is_correct ? 'is-correct' : 'is-wrong') : ''} onClick={() => guessLetter(letter)}>{letter}</button>)}
+            {ALPHABET.map(letter => <button key={letter} type="button" disabled={!isMyTurn || busy || (usedLetters.has(letter) && !(Number(remainingLetterCounts[letter] || 0) > 0))} className={roundGuessByLetter.has(letter) ? (roundGuessByLetter.get(letter).is_correct ? 'is-correct' : 'is-wrong') : ''} onClick={() => guessLetter(letter)}>{letter}</button>)}
           </div>
           <div className="hangman-actions"><form className="hangman-word-guess" onSubmit={guessWord}><input aria-label="Kelime tahmini" value={wordGuess} onChange={event => setWordGuess(event.target.value)} placeholder="Kelimenin tamamını tahmin et" disabled={!isMyTurn || busy} maxLength={30}/><button type="submit" disabled={!isMyTurn || busy || !wordGuess.trim()}>Tahmin et</button></form><button type="button" className="hangman-joker" onClick={useJoker} disabled={!isMyTurn || busy || jokerUsed}>✦ {jokerUsed ? 'Joker kullanıldı' : 'Joker kullan · 1 harf aç'}</button></div><p className="hangman-guidance">{isMyTurn ? 'Doğru harf +1 puan. Aynı harfi, kelimedeki diğer eşleşmeler için yeniden seçebilirsin.' : 'Sıra sana gelince harf veya kelime tahmini yapabilirsin.'}</p>
         </>}

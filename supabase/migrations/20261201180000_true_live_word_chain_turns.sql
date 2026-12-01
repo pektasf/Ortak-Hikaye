@@ -276,7 +276,7 @@ begin
   v_previous:=coalesce(v_previous,v_room.chain_seed_word);
   v_previous_normalized:=regexp_replace(private.normalize_word_chain_word(v_previous),'[^[:alpha:]]','','g');
   if left(v_normalized,1)<>right(v_previous_normalized,1) then
-    raise exception 'Kelimenin ilk harfi zincirin son harfi olan "'||right(v_previous_normalized,1)||'" olmalı.';
+    raise exception using message = 'Kelimenin ilk harfi zincirin son harfi olan "'||right(v_previous_normalized,1)||'" olmalı.';
   end if;
 
   v_slot:=v_room.current_slot+1;

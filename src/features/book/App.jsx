@@ -18,6 +18,7 @@ import '../../styles/atelier-reference.css';
 import '../../styles/admin-moderation.css';
 import { findReaderAuthorBlock, findReaderParagraphOffset, getReaderParagraphCredits } from './reader-attribution.js';
 import { normalizeWriterPaste } from './writer-input.js';
+import { buildNavigationHash, parseNavigationHash, resolveInitialNavigation } from './navigation-state.js';
 import WordChainRoom from './WordChainRoom.jsx';
 import HangmanRoom from './HangmanRoom.jsx';
 import { readWriterCanvasBlocks, validateWriterBlockOwnership, mergeProtectedBlocksForDraft } from './writer-blocks.js';
@@ -165,7 +166,13 @@ export default function App() {
   const [settingsDirty, setSettingsDirty] = useState(false);
   const [settingsBusy, setSettingsBusy] = useState(false);
   const [stories, setStories] = useState([]);
-  const [activeStoryId, setActiveStoryId] = useState('');
+  const [activeStoryId, setActiveStoryId] = useState(() => {
+    try {
+      const route = parseNavigationHash(window.location.hash);
+      if (route) return route.storyId;
+      return window.localStorage.getItem('ortak_roman_active_story') || '';
+    } catch { return ''; }
+  });
   const [storyTitleDraft, setStoryTitleDraft] = useState('');
   const [storyThemeDraft, setStoryThemeDraft] = useState('');
   const [storyDescriptionDraft, setStoryDescriptionDraft] = useState('');
@@ -179,7 +186,13 @@ export default function App() {
   const [readerCoverOpen, setReaderCoverOpen] = useState(false);
   const [readerFocusMode, setReaderFocusMode] = useState(false);
   const [chapters, setChapters] = useState([]);
-  const [activeChapterId, setActiveChapterId] = useState('');
+  const [activeChapterId, setActiveChapterId] = useState(() => {
+    try {
+      const route = parseNavigationHash(window.location.hash);
+      if (route) return route.chapterId;
+      return window.localStorage.getItem('ortak_roman_active_chapter') || '';
+    } catch { return ''; }
+  });
   const [editorTitle, setEditorTitle] = useState('');
   const [editorContent, setEditorContent] = useState('');
   const [editorBlocks, setEditorBlocks] = useState([]);
@@ -211,6 +224,7 @@ export default function App() {
   const [focusMode, setFocusMode] = useState(false);
   const [writingWidth, setWritingWidth] = useState('notebook');
   const [profile, setProfile] = useState(null);
+  const profileLoadedForRef = useRef('');
   const [profileForm, setProfileForm] = useState({ display_name: '', bio: '', avatar_url: null, cover_url: null, social_links: {} });
   const [profileAvatarFile, setProfileAvatarFile] = useState(null);
   const [profileCoverFile, setProfileCoverFile] = useState(null);
@@ -241,18 +255,60 @@ export default function App() {
   const [discoverAuthors, setDiscoverAuthors] = useState([]);
   const [authorQuery, setAuthorQuery] = useState('');
   const [discoverFilter, setDiscoverFilter] = useState('all');
-  const [publicProfileId, setPublicProfileId] = useState(null);
+  const [publicProfileId, setPublicProfileId] = useState(() => {
+    try { return parseNavigationHash(window.location.hash)?.profileId || null; } catch { return null; }
+  });
   const [readingIndex, setReadingIndex] = useState(0);
   const [writingLock, setWritingLock] = useState(null);
   const [activeWritingLocks, setActiveWritingLocks] = useState({});
   const [writingPresenceReady, setWritingPresenceReady] = useState(false);
   const [loadingChapterContent, setLoadingChapterContent] = useState(false);
   const [lockNotice, setLockNotice] = useState('');
-  const [view, setView] = useState(() => { try { const saved = window.localStorage.getItem('ortak_roman_view'); return window.localStorage.getItem('ortak_roman_hangman_invite') || window.localStorage.getItem('ortak_roman_hangman_room') ? 'hangman-game' : window.localStorage.getItem('ortak_roman_word_game_invite') || window.localStorage.getItem('ortak_roman_word_game_room') ? 'word-game' : ['home','workspace','reader','discover','profile','feed','admin','word-game','hangman-game'].includes(saved) ? saved : 'home'; } catch { return 'home'; } });
+  const [view, setViewState] = useState(() => {
+    try {
+      const initial = resolveInitialNavigation({
+        hash: window.location.hash,
+        savedView: window.localStorage.getItem('ortak_roman_view') || 'home',
+        pendingHangmanInvite: Boolean(window.localStorage.getItem('ortak_roman_hangman_invite')),
+        savedHangmanRoom: Boolean(window.localStorage.getItem('ortak_roman_hangman_room')),
+        pendingWordInvite: Boolean(window.localStorage.getItem('ortak_roman_word_game_invite')),
+        savedWordRoom: Boolean(window.localStorage.getItem('ortak_roman_word_game_room')),
+      });
+      return initial.view;
+    } catch { return 'home'; }
+  });
+  const setView = useCallback((nextView) => {
+    setViewState(nextView);
+    const nextHash = buildNavigationHash(nextView, { storyId: activeStoryId, chapterId: activeChapterId, profileId: publicProfileId });
+    if (!nextHash || window.location.hash === nextHash) return;
+    const nextUrl = window.location.pathname + window.location.search + nextHash;
+    window.history.pushState({ ...(window.history.state || {}), ortakRomanNavigation: true }, '', nextUrl);
+  }, [activeStoryId, activeChapterId, publicProfileId]);
   const [navOpen, setNavOpen] = useState(false);
   const [theme, setTheme] = useState(() => { try { return window.localStorage.getItem('ortak_roman_theme') === 'dark' ? 'dark' : 'light'; } catch { return 'light'; } });
   const consumeWordGameInvite = useCallback(() => { setWordGameInviteCode(''); try { window.localStorage.removeItem('ortak_roman_word_game_invite'); } catch {} }, []);
   const consumeHangmanInvite = useCallback(() => { setHangmanInviteCode(''); try { window.localStorage.removeItem('ortak_roman_hangman_invite'); } catch {} }, []);
+
+  useEffect(() => {
+    const syncFromHistory = () => {
+      const route = parseNavigationHash(window.location.hash);
+      const next = route || { view: 'home', storyId: '', chapterId: '', profileId: '' };
+      setViewState(next.view);
+      setActiveStoryId(next.storyId);
+      setActiveChapterId(next.chapterId);
+      setPublicProfileId(next.profileId || null);
+    };
+    window.addEventListener('popstate', syncFromHistory);
+    return () => window.removeEventListener('popstate', syncFromHistory);
+  }, []);
+
+  useEffect(() => {
+    const nextHash = buildNavigationHash(view, { storyId: activeStoryId, chapterId: activeChapterId, profileId: publicProfileId });
+    if (!nextHash || window.location.hash === nextHash) return;
+    const nextUrl = window.location.pathname + window.location.search + nextHash;
+    window.history.replaceState({ ...(window.history.state || {}), ortakRomanNavigation: true }, '', nextUrl);
+  }, [view, activeStoryId, activeChapterId, publicProfileId]);
+
   useEffect(() => { setNavOpen(false); }, [view]);
   useEffect(() => { if (view === 'feed' && session?.user?.id) loadAuthorPosts(null); }, [view, session?.user?.id]);
   useEffect(() => {
@@ -507,7 +563,7 @@ export default function App() {
     else if (wordGameInvite) { window.localStorage.removeItem('ortak_roman_word_game_room'); window.localStorage.setItem('ortak_roman_word_game_invite', wordGameInvite.toUpperCase()); setWordGameInviteCode(wordGameInvite.toUpperCase()); setView('word-game'); }
     else if (window.localStorage.getItem('ortak_roman_word_game_room')) setView('word-game');
     if (setup === '1') window.localStorage.setItem('ortak_roman_bootstrap', '1');
-    if (storyInvite || setup || wordGameInvite || hangmanInvite) window.history.replaceState({}, '', window.location.pathname);
+    if (storyInvite || setup || wordGameInvite || hangmanInvite) window.history.replaceState({ ...(window.history.state || {}) }, '', window.location.pathname + window.location.hash);
     if (!supabase) return;
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_, value) => setSession(value));
@@ -519,7 +575,7 @@ export default function App() {
       setAuthorized(false);
       setStories([]);
       setChapters([]);
-      setActiveStoryId('');
+      // Keep a pending deep-link selection until authentication and membership data load.
       return;
     }
     let active = true;
@@ -614,11 +670,13 @@ export default function App() {
   useEffect(() => {
     if (!authorized || !activeStoryId) {
       setChapters([]);
-      setActiveChapterId('');
+      // Keep a deep-linked chapter until authorization and story membership load.
+      if (!activeStoryId) setActiveChapterId('');
       return;
     }
     setChapters([]);
-    setActiveChapterId('');
+    const route = parseNavigationHash(window.location.hash);
+    if (!route || route.storyId !== activeStoryId || !route.chapterId) setActiveChapterId('');
     refreshChapters(activeStoryId);
   }, [activeStoryId, authorized]);
 
@@ -701,10 +759,11 @@ export default function App() {
   useEffect(() => {
     if (!authorized || !userId) return;
     if (view === 'discover') loadDiscover('');
-    if (view === 'profile' && !profile && !profileBusy) {
-      openProfile(publicProfileId || userId);
+    const profileTargetId = publicProfileId || userId;
+    if (view === 'profile' && !profileBusy && profileTargetId && profileLoadedForRef.current !== profileTargetId) {
+      openProfile(profileTargetId);
     }
-  }, [view, authorized, userId]);
+  }, [view, authorized, userId, publicProfileId, profileBusy]);
 
   useEffect(() => {
     if (!focusMode) return;
@@ -775,7 +834,6 @@ export default function App() {
     try {
       window.localStorage.setItem('ortak_roman_view', view);
       if (activeStoryId) window.localStorage.setItem('ortak_roman_active_story', activeStoryId);
-      else window.localStorage.removeItem('ortak_roman_active_story');
       if (activeChapterId) window.localStorage.setItem('ortak_roman_active_chapter', activeChapterId);
     } catch {}
   }, [view, activeStoryId, activeChapterId]);
@@ -914,6 +972,7 @@ export default function App() {
     if (editorDirty && !window.confirm('Kaydedilmemiş değişikliklerin var. Yeni eser oluşturma ekranına geçmek istiyor musun?')) return;
     setEditorDirty(false);
     setActiveStoryId('');
+    try { window.localStorage.removeItem('ortak_roman_active_story'); } catch {}
     setNewStoryTitle('');
     setNewStoryDescription('');
     setNewStoryTheme('');
@@ -1098,6 +1157,7 @@ export default function App() {
     if (error) setNotice('Profil yüklenemedi: ' + error.message);
     else {
       setProfile(data);
+      profileLoadedForRef.current = profileUserId;
       setPublicProfileId(profileUserId);
       setProfileForm({
         display_name: data.display_name || '', bio: data.bio || '',
@@ -1496,6 +1556,7 @@ export default function App() {
       const remaining = stories.filter(item => item.id !== activeStory.id);
       setStories(remaining);
       setActiveStoryId('');
+      try { window.localStorage.removeItem('ortak_roman_active_story'); } catch {}
       setChapters([]); setActiveChapterId('');
       setEditorTitle(''); setEditorContent(''); setEditorDirty(false); setFocusMode(false);
       setNotice('Hikâye ve ona bağlı kayıtlar silindi.');

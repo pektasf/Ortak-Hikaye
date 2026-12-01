@@ -1,6 +1,7 @@
 const APP_VIEWS = new Set([
   'home',
   'workspace',
+  'blogs',
   'reader',
   'discover',
   'profile',
@@ -35,7 +36,8 @@ export function parseNavigationHash(hash) {
   return {
     view,
     storyId: route.searchParams.get('story') || '',
-    chapterId: route.searchParams.get('chapter') || '',
+    chapterId: ['workspace', 'reader'].includes(view) ? (route.searchParams.get('chapter') || '') : '',
+    profileId: view === 'profile' ? (route.searchParams.get('profile') || '') : '',
   };
 }
 
@@ -47,11 +49,12 @@ export function buildNavigationHash(view, selection = {}) {
   if (!APP_VIEWS.has(view)) return '';
 
   const params = new URLSearchParams();
-  if (typeof selection.storyId === 'string' && selection.storyId.trim()) {
-    params.set('story', selection.storyId.trim());
+  if (['workspace', 'reader'].includes(view)) {
+    if (typeof selection.storyId === 'string' && selection.storyId.trim()) params.set('story', selection.storyId.trim());
+    if (typeof selection.chapterId === 'string' && selection.chapterId.trim()) params.set('chapter', selection.chapterId.trim());
   }
-  if (typeof selection.chapterId === 'string' && selection.chapterId.trim()) {
-    params.set('chapter', selection.chapterId.trim());
+  if (view === 'profile' && typeof selection.profileId === 'string' && selection.profileId.trim()) {
+    params.set('profile', selection.profileId.trim());
   }
 
   const query = params.toString();
@@ -84,5 +87,6 @@ export function resolveInitialNavigation({
     view: APP_VIEWS.has(savedView) ? savedView : 'home',
     storyId: '',
     chapterId: '',
+    profileId: '',
   };
 }

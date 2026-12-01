@@ -129,6 +129,8 @@ export default function HangmanRoom({ userId, onBack, initialInviteCode = '', on
         if (!error && data?.expired) {
           setNotice('Süre doldu. Sıra sonraki oyuncuya geçti.');
           await refresh(roomId);
+        } else if (!error) {
+          expiryRequestRef.current = '';
         }
       }
     };
@@ -332,7 +334,7 @@ export default function HangmanRoom({ userId, onBack, initialInviteCode = '', on
 
         <section className="word-room-card">
           <span className="eyebrow">BU TURUN TAHMİNLERİ</span>
-          {roundGuesses.length || wordGuesses.length ? <ol className="hangman-guess-list">{[...roundGuesses.map(guess => ({...guess,display:guess.letter})),...wordGuesses.map(guess => ({...guess,display:guess.word}))].map((guess,index) => <li key={index}><b className={guess.is_correct ? 'is-correct' : 'is-wrong'}>{guess.display}</b><span>{guess.display_name}</span><small>{guess.is_correct ? 'Doğru' : 'Yanlış'}</small></li>)}</ol> : <p className="word-room-empty">Bu turda henüz tahmin yapılmadı.</p>}
+          {roundGuesses.length || wordGuesses.length ? <ol className="hangman-guess-list">{[...roundGuesses.map(guess => ({...guess,display:guess.letter})),...wordGuesses.map(guess => ({...guess,display:guess.word}))].sort((a,b) => new Date(a.created_at)-new Date(b.created_at)).map((guess,index) => <li key={index}><b className={guess.is_correct ? 'is-correct' : 'is-wrong'}>{guess.display}</b><span>{guess.display_name}</span><small>{guess.is_correct ? 'Doğru' : 'Yanlış'}</small></li>)}</ol> : <p className="word-room-empty">Bu turda henüz tahmin yapılmadı.</p>}
           <small>{currentCorrect} doğru harf · {currentWrong} yanlış harf</small>
         </section>
       </aside>

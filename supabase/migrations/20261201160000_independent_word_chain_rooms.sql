@@ -46,10 +46,10 @@ alter table public.word_chain_room_players enable row level security;
 alter table public.word_chain_room_entries enable row level security;
 
 create or replace function private.is_word_chain_room_member(p_room_id uuid)
-returns boolean language sql stable security definer set search_path=public,private as $
+returns boolean language sql stable security definer set search_path=public,private as $member$
   select exists(select 1 from public.word_chain_room_players p
     where p.room_id=p_room_id and p.user_id=(select auth.uid()));
-$;
+$member$;
 revoke all on function private.is_word_chain_room_member(uuid) from public,anon;
 grant execute on function private.is_word_chain_room_member(uuid) to authenticated;
 

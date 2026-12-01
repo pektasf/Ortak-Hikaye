@@ -4,12 +4,17 @@ import './word-chain-room.css';
 
 const MAX_PLAYERS = 50;
 const MIN_TURN_SECONDS = 3;
+const STORY_PLAYERS = 4;
+const MIN_STORY_TURN_SECONDS = 10;
 const MAX_TURN_SECONDS = 300;
 
 export default function WordChainRoom({ userId, onBack }) {
   const [roomId, setRoomId] = useState('');
   const [roomState, setRoomState] = useState(null);
   const [title, setTitle] = useState('Canlı Kelime Zinciri');
+  const [gameMode, setGameMode] = useState('word_chain');
+  const [topic, setTopic] = useState('');
+  const [storyText, setStoryText] = useState('');
   const [seedWord, setSeedWord] = useState('elma');
   const [turnDuration, setTurnDuration] = useState('10');
   const [unlimitedTurn, setUnlimitedTurn] = useState(false);
@@ -30,6 +35,7 @@ export default function WordChainRoom({ userId, onBack }) {
   const playerCount = players.length;
   const activePlayer = players.find(player => player.position === roomState?.current_turn_position);
   const isModerator = room?.moderator_id === userId;
+  const isStoryMode = room?.game_mode === 'story_chain';
   const isMyTurn = roomState?.active_player_id === userId && room?.status === 'running';
   const deadline = room?.turn_deadline_at ? new Date(room.turn_deadline_at).getTime() : null;
   const remainingMs = room?.status === 'running' && deadline
@@ -94,6 +100,20 @@ export default function WordChainRoom({ userId, onBack }) {
 
   const createRoom = async event => {
     event.preventDefault();
+    if (gameMode === 'story_chain') {
+      const cleanTopic = topic.trim();
+      const duration = Number(turnDuration);
+      if (cleanTopic.length < 10 || cleanTopic.length > 500) { setNotice('Hikâye konusu 10–500 karakter arasında olmalı.'); return; }
+      if (!Number.isInteger(duration) || duration < MIN_STORY_TURN_SECONDS || duration > MAX_TURN_SECONDS) { setNotice('Oyuncu başına süre 10–300 saniye arasında olmalı.'); return; }
+      setBusy(true); setNotice('');
+      try {
+        const { data, error } = await supabase.rpc('create_story_chain_room', { p_title: title.trim() || 'Hikâye Zinciri', p_topic: cleanTopic, p_turn_duration_seconds: duration });
+        if (error) throw error;
+        if (data?.room_id) setRoomId(data.room_id);
+      } catch (error) { setNotice(error.message || 'Hikâye odası oluşturulamadı.'); }
+      finally { setBusy(false); }
+      return;
+    }
     const count = Number(playerLimit);
     const score = Number(points);
     const duration = unlimitedTurn ? null : Number(turnDuration);
@@ -168,6 +188,18 @@ export default function WordChainRoom({ userId, onBack }) {
       setBusy(false);
       setValidating(false);
     }
+  };
+
+  const submitStory = async event => {
+    event.preventDefault();
+    if (!storyText.trim() || !isMyTurn) return;
+    setBusy(true); setNotice('');
+    try {
+      const { error } = await supabase.rpc('submit_story_chain_contribution', { p_room_id: roomId, p_text: storyText.trim() });
+      if (error) throw error;
+      setStoryText(''); setNotice('Katkın hikâyeye eklendi. Sıra sonraki yazara geçti.'); await refresh(roomId);
+    } catch (error) { setNotice(error.message || 'Hikâye katkın gönderilemedi.'); }
+    finally { setBusy(false); }
   };
 
   const finishTurn = () => run('Turu bitir', () =>

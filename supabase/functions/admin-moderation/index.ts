@@ -38,9 +38,16 @@ Deno.serve(async (req: Request) => {
     const admin = createClient(url, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     })
-    const { data: actorProfile, error: actorError } = await admin
+    // Verify the caller's own role through their authenticated session.
+    // The service client below remains server-side for privileged admin actions.
+    const { data: actorProfile, error: actorError } = await userClient
       .from('profiles').select('role,access_granted').eq('id', actor.id).single()
-    if (actorError || actorProfile?.role !== 'owner' || actorProfile?.access_granted !== true) {
+    if (actorError) {
+      console.error('admin-moderation role lookup failed', { code: actorError.code, message: actorError.message })
+      return fail('Yönetici yetkisi doğrulanamadı. Profil erişimini kontrol et.', 403)
+    }
+    if (actorProfile?.role !== 'owner' || actorProfile?.access_granted !== true) {
+      console.warn('admin-moderation caller lacks owner role', { user_id: actor.id, role: actorProfile?.role, access_granted: actorProfile?.access_granted })
       return fail('Bu işlem yalnızca ana yönetici tarafından yapılabilir.', 403)
     }
 

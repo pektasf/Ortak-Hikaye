@@ -69,7 +69,12 @@ export default function WordChainRoom({ userId, onBack, initialInviteCode = '', 
   const latestWordEntry = [...entries].reverse().find(entry => entry.word);
   const nextLetter = roomState?.chain_next_letter || currentWord.slice(-1).toLocaleLowerCase('tr-TR');
   const currentTurnNumber = ((Number(roomState?.current_round || 1) - 1) * Math.max(playerCount, 1)) + Number(roomState?.current_turn_position || 1);
-  const myTurnWords = entries.filter(entry => entry.turn_number === currentTurnNumber && entry.player_id === userId).length;
+  const turnEntries = entries.filter(entry => entry.turn_number === currentTurnNumber).sort((a, b) => (a.word_index_in_turn || 0) - (b.word_index_in_turn || 0));
+  const myTurnWords = turnEntries.filter(entry => entry.player_id === userId).length;
+  const turnRequiredLetter = myTurnWords > 0
+    ? String(turnEntries[0]?.word || '').slice(0, 1).toLocaleLowerCase('tr-TR')
+    : nextLetter;
+  const turnWordLimitReached = myTurnWords >= 3;
 
   const validateDictionaryWord = async candidate => {
     const { data, error } = await supabase.functions.invoke('validate-word-chain-word', {
@@ -307,7 +312,7 @@ export default function WordChainRoom({ userId, onBack, initialInviteCode = '', 
         <button type="button" className="text-button" onClick={onBack}>← Geri dön</button>
         <span className="eyebrow">CANLI OYUN MODU</span>
         <h1>Canlı Oyunlar</h1>
-        <p>Kelime zinciri oyna veya dört kişi sırayla ortak bir hikâye oluşturun.</p>
+        <p>Kelime zinciri, hikâye zinciri veya Adam Asmaca oynayın.</p>
       </div>
 
       {pendingInvites.length > 0 && <section className="word-room-lobby-section"><div className="word-room-section-title"><h2>Bekleyen oyun davetleri</h2><span>{pendingInvites.length} davet</span></div>{pendingInvites.map(invite => <article className="word-room-lobby-item" key={invite.invite_id}><div><strong>{invite.title}</strong><small>{invite.inviter_name} seni {invite.game_mode === "story_chain" ? "Hikâye Zinciri" : "Kelime Zinciri"} oyununa çağırıyor · {invite.invite_code}</small></div><button type="button" className="button light" disabled={busy} onClick={() => respondInvite(invite,false)}>Reddet</button><button type="button" className="button" disabled={busy} onClick={() => respondInvite(invite,true)}>Katıl</button></article>)}</section>}
@@ -425,7 +430,7 @@ export default function WordChainRoom({ userId, onBack, initialInviteCode = '', 
               <span className="eyebrow">KELİME ZİNCİRİNİN SON HALKASI</span>
               <strong>{currentWord}</strong>
               {latestWordEntry && <small className="word-room-last-word-author">Bu kelimeyi {latestWordEntry.display_name} yazdı</small>}
-              <p>Sıradaki kelime <b>{nextLetter.toLocaleUpperCase('tr-TR')}</b> harfiyle başlamalı.</p>
+              <p>{isMyTurn && myTurnWords > 0 ? 'Bu turdaki kelimeler ' : 'Sıradaki kelime '}<b>{(isMyTurn ? turnRequiredLetter : nextLetter).toLocaleUpperCase('tr-TR')}</b> harfiyle başlamalı.</p>
             </div>
           )}
 
@@ -458,12 +463,12 @@ export default function WordChainRoom({ userId, onBack, initialInviteCode = '', 
               <div className="word-room-submit-panel">
                 <div className="word-room-section-title"><h2>{isMyTurn ? 'Zinciri devam ettir' : 'Sıranı bekle'}</h2><span>{isMyTurn ? myTurnWords + ' kelime yazdın' : 'Tur ' + turnNumber}</span></div>
                 <form className="word-room-submit" onSubmit={submitWord}>
-                  <label htmlFor="word-room-word">{isMyTurn ? 'Son harfle başlayan yeni kelime' : 'Sıra sende olduğunda kelime yazabilirsin'}</label>
+                  <label htmlFor="word-room-word">{isMyTurn ? 'Bu tur için aynı harfle başlayan kelime' : 'Sıra sende olduğunda kelime yazabilirsin'}</label>
                   <div>
-                    <input id="word-room-word" value={word} maxLength="40" onChange={e => setWord(e.target.value)} disabled={!isMyTurn || busy} placeholder={isMyTurn ? nextLetter.toLocaleUpperCase('tr-TR') + ' harfiyle başlayan kelime…' : 'Sıranı bekle…'} />
-                    <button className="button" disabled={!isMyTurn || busy || !word.trim()}>{validating ? 'Sözlükte kontrol…' : 'Kelimeyi ekle'}</button>
+                    <input id="word-room-word" value={word} maxLength="40" onChange={e => setWord(e.target.value)} disabled={!isMyTurn || busy || turnWordLimitReached} placeholder={isMyTurn ? turnRequiredLetter.toLocaleUpperCase('tr-TR') + ' harfiyle başlayan kelime…' : 'Sıranı bekle…'} />
+                    <button className="button" disabled={!isMyTurn || busy || turnWordLimitReached || !word.trim()}>{validating ? 'Sözlükte kontrol…' : 'Kelimeyi ekle'}</button>
                   </div>
-                  <small>{isMyTurn ? (remainingMs == null ? 'Süre sınırı yok · Hazır olduğunda turunu bitirebilirsin.' : 'Turunda birden fazla kelime yazabilirsin. Kalan süre: ' + Math.ceil(remainingMs / 1000) + ' saniye.') : 'Diğer oyuncuların kelimeleri anlık olarak burada görünür.'}</small>
+                  <small>{isMyTurn ? (turnWordLimitReached ? 'Üç kelime hakkını kullandın. Turunu bitirebilirsin.' : 'Bu turda en fazla 3 kelime yazabilirsin; hepsi aynı harfle başlamalı. ' + (remainingMs == null ? 'Süre sınırı yok.' : 'Kalan süre: ' + Math.ceil(remainingMs / 1000) + ' saniye.')) : 'Diğer oyuncuların kelimeleri anlık olarak burada görünür.'}</small>
                 </form>
                 {isMyTurn && <button type="button" className="button light word-room-end-turn" disabled={busy} onClick={finishTurn}>Turumu bitir ve sırayı geçir</button>}
               </div>

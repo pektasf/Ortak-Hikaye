@@ -667,7 +667,8 @@ export default function App() {
   useEffect(() => {
     if (!authorized || !activeStoryId) {
       setChapters([]);
-      setActiveChapterId('');
+      // Keep a deep-linked chapter until authorization and story membership load.
+      if (!activeStoryId) setActiveChapterId('');
       return;
     }
     setChapters([]);

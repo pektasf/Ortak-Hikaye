@@ -5,7 +5,7 @@ import './word-chain-room.css';
 const MIN_GAME_SECONDS = 30;
 const MAX_GAME_SECONDS = 1800;
 const MIN_SLOT_MS = 3000;
-const MAX_PLAYERS = 50;
+const MAX_PLAYERS = 600;
 
 export default function WordChainRoom({ userId, onBack }) {
   const [roomId, setRoomId] = useState('');

@@ -1,6 +1,6 @@
 -- Let any player end their current Hangman room and view the final scoreboard.
--- The room remains available until the player explicitly returns to Live Games.
-create or replace function public.end_hangman_room(p_room_id uuid)
+-- Keep the privileged implementation in the non-exposed private schema.
+create or replace function private.end_hangman_room(p_room_id uuid)
 returns void
 language plpgsql
 security definer
@@ -42,6 +42,19 @@ begin
 
   raise exception 'Bu oyuna katılımın yok veya oyun sona ermiş.';
 end;
+$function$;
+
+revoke all on function private.end_hangman_room(uuid) from public,anon,authenticated;
+grant execute on function private.end_hangman_room(uuid) to authenticated;
+
+-- Public RPC is invoker-only and delegates to the private, membership-checked function.
+create or replace function public.end_hangman_room(p_room_id uuid)
+returns void
+language sql
+security invoker
+set search_path=public,private
+as $function$
+  select private.end_hangman_room(p_room_id);
 $function$;
 
 revoke all on function public.end_hangman_room(uuid) from public,anon;

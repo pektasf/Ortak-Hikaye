@@ -18,6 +18,7 @@ import '../../styles/atelier-reference.css';
 import '../../styles/admin-moderation.css';
 import { findReaderAuthorBlock, findReaderParagraphOffset, getReaderParagraphCredits } from './reader-attribution.js';
 import { normalizeWriterPaste } from './writer-input.js';
+import WordChainRoom from './WordChainRoom.jsx';
 import { readWriterCanvasBlocks, validateWriterBlockOwnership, mergeProtectedBlocksForDraft } from './writer-blocks.js';
 
 function renderHighlightedText(content, blockId, highlights) {
@@ -244,7 +245,7 @@ export default function App() {
   const [writingPresenceReady, setWritingPresenceReady] = useState(false);
   const [loadingChapterContent, setLoadingChapterContent] = useState(false);
   const [lockNotice, setLockNotice] = useState('');
-  const [view, setView] = useState(() => { try { const saved = window.localStorage.getItem('ortak_roman_view'); return ['home','workspace','reader','discover','profile','feed','admin'].includes(saved) ? saved : 'home'; } catch { return 'home'; } });
+  const [view, setView] = useState(() => { try { const saved = window.localStorage.getItem('ortak_roman_view'); return ['home','workspace','reader','discover','profile','feed','admin','word-game'].includes(saved) ? saved : 'home'; } catch { return 'home'; } });
   const [navOpen, setNavOpen] = useState(false);
   const [theme, setTheme] = useState(() => { try { return window.localStorage.getItem('ortak_roman_theme') === 'dark' ? 'dark' : 'light'; } catch { return 'light'; } });
   useEffect(() => { setNavOpen(false); }, [view]);
@@ -1820,6 +1821,7 @@ export default function App() {
             <button type="button" className={'nav-link' + (view === 'home' ? ' active' : '')} aria-current={view === 'home' ? 'page' : undefined} onClick={() => setView('home')}><span aria-hidden="true">⌂</span> Ana sayfa</button>
             <button type="button" className={'nav-link' + (view === 'workspace' ? ' active' : '')} aria-current={view === 'workspace' ? 'page' : undefined} onClick={() => setView('workspace')}><span aria-hidden="true">▤</span> Çalışma alanı</button>
             <button type="button" className={'nav-link' + (view === 'reader' ? ' active' : '')} aria-current={view === 'reader' ? 'page' : undefined} onClick={() => setView('reader')}><span aria-hidden="true">◫</span> Kitaplığı oku</button>
+            <button type="button" className={'nav-link' + (view === 'word-game' ? ' active' : '')} aria-current={view === 'word-game' ? 'page' : undefined} onClick={() => setView('word-game')}><span aria-hidden="true">↝</span> Kelime oyunu</button>
             <button type="button" className={'nav-link' + (view === 'feed' ? ' active' : '')} aria-current={view === 'feed' ? 'page' : undefined} onClick={() => setView('feed')}><span aria-hidden="true">▤</span> Akış</button>
             {role === 'owner' && <button type="button" className={'nav-link' + (view === 'admin' ? ' active' : '')} aria-current={view === 'admin' ? 'page' : undefined} onClick={() => setView('admin')}><span aria-hidden="true">⚙</span> Yönetim</button>}
             <button type="button" className={'nav-link' + (view === 'discover' ? ' active' : '')} aria-current={view === 'discover' ? 'page' : undefined} onClick={() => setView('discover')}><span aria-hidden="true">⌕</span> Yazarları keşfet</button>
@@ -2146,7 +2148,7 @@ export default function App() {
             </article>)}</div>
             {!filteredAuthors.length && <div className="chapter-empty"><span>✦</span><h2>{discoverFilter === 'following' ? 'Henüz takip ettiğin bir yazar yok.' : 'Henüz eşleşen yazar yok.'}</h2><p>{discoverFilter === 'following' ? 'Tüm yazarlar sekmesinden kalemini beğendiğin kişileri takip edebilirsin.' : 'Başka bir isimle ara veya topluluğa yeni yazarlar davet et.'}</p></div>}
           </section>;
-        })() : view === 'reader' ? <section className={'reader-page' + (readerFocusMode ? ' reader-focus-mode' : '')}>
+        })() : view === 'word-game' ? <WordChainRoom userId={userId} onBack={() => setView('home')} /> : view === 'reader' ? <section className={'reader-page' + (readerFocusMode ? ' reader-focus-mode' : '')}>
           <div className="reader-topline"><button className="text-button" onClick={() => setView('workspace')}>← Çalışma alanı</button><span className="eyebrow">ORTAK ROMAN · KİTAP OKUYUCU</span><button className="text-button" onClick={() => setView('home')}>Kitaplığıma dön</button></div>
           {readerCoverOpen && <div className="reader-toolbar">
             {stories.length > 1 && <label className="reader-select-field"><span>ESER</span><select value={activeStoryId} onChange={e=>{setActiveStoryId(e.target.value);setReadingIndex(0);setReaderPageIndex(0);}}>{stories.map(story=><option key={story.id} value={story.id}>{story.title}</option>)}</select></label>}

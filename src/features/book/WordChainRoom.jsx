@@ -10,8 +10,8 @@ const MAX_TURN_SECONDS = 300;
 const MIN_GAME_SECONDS = 60;
 const MAX_GAME_SECONDS = 7200;
 
-export default function WordChainRoom({ userId, onBack }) {
-  const [roomId, setRoomId] = useState('');
+export default function WordChainRoom({ userId, onBack, initialInviteCode = '', onInviteConsumed = () => {} }) {
+  const [roomId, setRoomId] = useState(() => { try { return window.localStorage.getItem('ortak_roman_word_game_room') || ''; } catch { return ''; } });
   const [roomState, setRoomState] = useState(null);
   const [title, setTitle] = useState('Canlı Kelime Zinciri');
   const [gameMode, setGameMode] = useState('word_chain');
@@ -31,6 +31,13 @@ export default function WordChainRoom({ userId, onBack }) {
   const [busy, setBusy] = useState(false);
   const [validating, setValidating] = useState(false);
   const [now, setNow] = useState(Date.now());
+  const [pendingInvites, setPendingInvites] = useState([]);
+  const [gameHistory, setGameHistory] = useState([]);
+  const [authorSearch, setAuthorSearch] = useState('');
+  const [authorResults, setAuthorResults] = useState([]);
+  const [inviteSearchBusy, setInviteSearchBusy] = useState(false);
+  const [invitingAuthorId, setInvitingAuthorId] = useState('');
+  const [copiedShare, setCopiedShare] = useState(false);
 
   const room = roomState?.room || null;
   const players = roomState?.players || [];
@@ -73,12 +80,77 @@ export default function WordChainRoom({ userId, onBack }) {
     return data;
   };
 
+  const loadLobbyData = useCallback(async () => {
+    const [invitesResult, historyResult] = await Promise.all([supabase.rpc('get_my_word_chain_room_invites'),supabase.rpc('get_my_word_chain_room_history', { p_limit: 20 })]);
+    if (!invitesResult.error) setPendingInvites(Array.isArray(invitesResult.data) ? invitesResult.data : []);
+    if (!historyResult.error) setGameHistory(Array.isArray(historyResult.data) ? historyResult.data : []);
+  }, []);
+
   const refresh = useCallback(async (id = roomId) => {
     if (!id) return;
     const { data, error } = await supabase.rpc('get_word_chain_room_status', { p_room_id: id });
     if (error) { setNotice(error.message); return; }
     setRoomState(data);
   }, [roomId]);
+
+  useEffect(() => { try { if (roomId) window.localStorage.setItem('ortak_roman_word_game_room', roomId); else window.localStorage.removeItem('ortak_roman_word_game_room'); } catch {} }, [roomId]);
+
+  useEffect(() => {
+    const code = String(initialInviteCode || '').trim().toUpperCase();
+    if (!code || roomId) return;
+    let active = true;
+    (async () => {
+      setBusy(true); setNotice('Davet bağlantısı kontrol ediliyor…');
+      const { data, error } = await supabase.rpc('join_word_chain_room', { p_invite_code: code });
+      if (!active) return;
+      setBusy(false);
+      if (error) { setNotice(error.message || 'Oyun daveti kullanılamadı.'); try { window.localStorage.removeItem('ortak_roman_word_game_invite'); } catch {} onInviteConsumed(); return; }
+      try { window.localStorage.removeItem('ortak_roman_word_game_invite'); } catch {}
+      onInviteConsumed(); setNotice('Davet kabul edildi. Oyun odasına katıldın.'); setRoomId(data);
+    })();
+    return () => { active = false; };
+  }, [initialInviteCode, roomId, onInviteConsumed]);
+
+  useEffect(() => {
+    if (roomId) return;
+    loadLobbyData(); const timer = window.setInterval(loadLobbyData, 10000);
+    return () => window.clearInterval(timer);
+  }, [roomId, loadLobbyData]);
+
+  const searchAuthors = async () => {
+    const query = authorSearch.trim();
+    if (query.length < 2) { setNotice('Yazar aramak için en az iki karakter yaz.'); return; }
+    setInviteSearchBusy(true);
+    const { data, error } = await supabase.rpc('search_author_profiles', { p_query: query, p_limit: 12 });
+    setInviteSearchBusy(false);
+    if (error) { setNotice('Yazarlar aranamadı: ' + error.message); return; }
+    setAuthorResults((data || []).filter(author => author.id !== userId));
+  };
+
+  const sendAuthorInvite = async author => {
+    if (!room?.id) return;
+    setInvitingAuthorId(author.id);
+    const { error } = await supabase.rpc('send_word_chain_room_invite', { p_room_id: room.id, p_invitee_id: author.id });
+    setInvitingAuthorId('');
+    if (error) setNotice(error.message);
+    else { setNotice(author.display_name + ' adlı yazara oyun daveti gönderildi.'); setAuthorResults(items => items.filter(item => item.id !== author.id)); }
+  };
+
+  const respondInvite = async (invite, accept) => {
+    setBusy(true);
+    const { data, error } = await supabase.rpc('respond_word_chain_room_invite', { p_invite_id: invite.invite_id, p_accept: accept });
+    setBusy(false);
+    if (error) { setNotice(error.message); await loadLobbyData(); return; }
+    if (accept) setRoomId(data); else { setNotice('Oyun daveti reddedildi.'); await loadLobbyData(); }
+  };
+
+  const shareRoomLink = async () => {
+    if (!room?.invite_code) return;
+    const url = window.location.origin + window.location.pathname + '?word_invite=' + encodeURIComponent(room.invite_code);
+    try { await navigator.clipboard.writeText(url); setCopiedShare(true); window.setTimeout(() => setCopiedShare(false), 2200); }
+    catch { setNotice('Bağlantı kopyalanamadı. Tarayıcı izinlerini kontrol et.'); }
+  };
+  const copyRoomCode = async () => { try { await navigator.clipboard.writeText(room.invite_code); setNotice('Oyun kodu kopyalandı.'); } catch { setNotice('Kod kopyalanamadı.'); } };
 
   useEffect(() => {
     const ticker = window.setInterval(() => setNow(Date.now()), 100);
@@ -233,6 +305,7 @@ export default function WordChainRoom({ userId, onBack }) {
         <p>Kelime zinciri oyna veya dört kişi sırayla ortak bir hikâye oluşturun.</p>
       </div>
 
+      {pendingInvites.length > 0 && <section className="word-room-lobby-section"><div className="word-room-section-title"><h2>Bekleyen oyun davetleri</h2><span>{pendingInvites.length} davet</span></div>{pendingInvites.map(invite => <article className="word-room-lobby-item" key={invite.invite_id}><div><strong>{invite.title}</strong><small>{invite.inviter_name} seni {invite.game_mode === "story_chain" ? "Hikâye Zinciri" : "Kelime Zinciri"} oyununa çağırıyor · {invite.invite_code}</small></div><button type="button" className="button light" disabled={busy} onClick={() => respondInvite(invite,false)}>Reddet</button><button type="button" className="button" disabled={busy} onClick={() => respondInvite(invite,true)}>Katıl</button></article>)}</section>}
       <div className="word-room-lobby-grid">
         <form className="word-room-card word-room-create" onSubmit={createRoom}>
           <div className="word-room-card-heading">
@@ -315,6 +388,7 @@ export default function WordChainRoom({ userId, onBack }) {
           <button className="button" disabled={busy || joinCode.trim().length !== 6}>Odaya katıl</button>
         </form>
       </div>
+      {gameHistory.length > 0 && <section className="word-room-lobby-history"><div className="word-room-section-title"><h2>Oyun geçmişim</h2><span>{gameHistory.length} tamamlanan oyun</span></div>{gameHistory.map(game => <article className="word-room-history-item" key={game.room_id}><div><strong>{game.title}</strong><small>{game.game_mode === "story_chain" ? "Hikâye Zinciri" : "Kelime Zinciri"} · {game.finished_at ? new Date(game.finished_at).toLocaleString("tr-TR") : ""} · {game.player_count} oyuncu</small></div><div><b>{game.my_score ?? 0} puan</b><small>{game.winner_name ? "Birinci: " + game.winner_name : ""}</small></div></article>)}</section>}
       {notice && <p className="word-room-notice" role="status">{notice}</p>}
     </section>
   );
@@ -327,8 +401,8 @@ export default function WordChainRoom({ userId, onBack }) {
   return (
     <section className="word-room-page">
       <div className="word-room-heading">
-        <button type="button" className="text-button" onClick={() => { setRoomId(''); setRoomState(null); }}>← Oda ekranına dön</button>
-        <div className="word-room-invite-code"><span>{isStoryMode ? 'HİKÂYE ZİNCİRİ DAVET KODU' : 'CANLI KELİME ZİNCİRİ DAVET KODU'}</span><strong>{room.invite_code}</strong><small>Arkadaşların bu kodu “Bir oyuna katıl” alanına girebilir.</small></div>
+        <button type="button" className="text-button" onClick={() => { setRoomId(''); setRoomState(null); onBack?.(); }}>← Oyun listesine dön</button>
+        <div className="word-room-invite-code"><span>{isStoryMode ? 'HİKÂYE ZİNCİRİ DAVET KODU' : 'CANLI KELİME ZİNCİRİ DAVET KODU'}</span><strong>{room.invite_code}</strong><small>Arkadaşların bu kodu “Bir oyuna katıl” alanına girebilir.</small><button type="button" className="button light" onClick={copyRoomCode}>Kodu kopyala</button><button type="button" className="button" onClick={shareRoomLink>{copiedShare ? "Bağlantı kopyalandı" : "Davet bağlantısını kopyala"}</button></div>
         <h1>{room.title}</h1>
         <p>{statusLabel} · Tur {roomState.current_round || 1}</p>
       </div>
@@ -390,6 +464,7 @@ export default function WordChainRoom({ userId, onBack }) {
             )
           )}
 
+          {room.status === "finished" && <section className="word-room-result"><span className="eyebrow">OYUN SONUÇLANDI</span><h2>{isStoryMode ? "Ortak hikâye tamamlandı" : "Kelime zinciri tamamlandı"}</h2><p>{players.length} oyuncu · {entries.length} {isStoryMode ? "hikâye katkısı" : "geçerli kelime"} · {room.finished_at ? new Date(room.finished_at).toLocaleString("tr-TR") : "Tamamlandı"}</p><ol>{[...players].sort((a,b) => isStoryMode ? entries.filter(e=>e.player_id===b.user_id).length-entries.filter(e=>e.player_id===a.user_id).length || a.position-b.position : b.score-a.score || a.position-b.position).map((player,index) => <li key={player.user_id}><b>{index+1}.</b><strong>{player.display_name}</strong><span>{isStoryMode ? entries.filter(e=>e.player_id===player.user_id).length + " bölüm" : player.score + " puan"}</span></li>)}</ol></section>}
           <div className="word-room-timeline">
             <div className="word-room-section-title"><h2>{isStoryMode ? 'Birlikte yazılan hikâye' : 'Kelime akışı'}</h2><span>{entries.length} {isStoryMode ? 'bölüm' : 'geçerli kelime'}</span></div>
             {entries.length ? (
@@ -455,6 +530,7 @@ export default function WordChainRoom({ userId, onBack }) {
               {room.status !== 'finished' && <button type="button" className="button light danger-button" disabled={busy} onClick={() => run('Bitir', () => supabase.rpc('end_word_chain_room', { p_room_id: roomId }))}>Oyunu bitir</button>}
             </div>}
           </div>
+          {isModerator && room.status === 'waiting' && <div className="word-room-card word-room-author-invites"><span className="eyebrow">YAZAR DAVETİ</span><h2>Ortak Roman yazarlarını çağır.</h2><div className="word-room-author-search"><input value={authorSearch} onChange={event => setAuthorSearch(event.target.value)} placeholder="Yazar adı ara…" /><button type="button" className="button" disabled={inviteSearchBusy || authorSearch.trim().length < 2} onClick={searchAuthors}>{inviteSearchBusy ? 'Aranıyor…' : 'Ara'}</button></div>{authorResults.map(author => <div className="word-room-author-result" key={author.id}><span>{author.display_name}</span><button type="button" className="button light" disabled={Boolean(invitingAuthorId)} onClick={() => sendAuthorInvite(author)}>{invitingAuthorId === author.id ? 'Gönderiliyor…' : 'Davet et'}</button></div>)}<small>Yalnızca kayıtlı yazar hesapları aranır. Davet, yazarın Canlı Oyunlar alanında görünür.</small></div>}
         </aside>
       </div>
       {notice && <p className="word-room-notice" role="status">{notice}</p>}

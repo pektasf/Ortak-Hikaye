@@ -1,14 +1,14 @@
 import React from 'react';
 
 export default function AdminPage({
-  users,
-  audit,
-  loading,
-  busy,
-  reason,
-  setReason,
-  onRefresh,
-  onAction,
+  users: adminUsers,
+  audit: adminAudit,
+  loading: adminLoading,
+  busy: adminBusy,
+  reason: adminReason,
+  setReason: setAdminReason,
+  onRefresh: loadAdminData,
+  onAction: runAdminAction,
 }) {
   return <section className="admin-page">
           <header className="admin-page-heading">

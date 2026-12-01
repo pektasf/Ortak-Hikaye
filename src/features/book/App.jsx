@@ -1233,7 +1233,7 @@ export default function App() {
       setNotice('Anket için bir soru ve 2–8 geçerli seçenek eklemelisin.');
       return;
     }
-    if (body.length > 5000 || postPollQuestion.length > 240 || options.some(option => option.length > 100)) {
+    if (body.length > 140 || postPollQuestion.length > 140 || options.some(option => option.length > 100)) {
       setNotice('Paylaşım metni veya anket seçenekleri izin verilen uzunluğu aşıyor.');
       return;
     }
@@ -1974,8 +1974,8 @@ export default function App() {
             <div className="profile-block-head"><span className="eyebrow">YAZARIN NOT DEFTERİ</span><h2>Paylaşımlar</h2><p>Bu yazarın toplulukla paylaştığı düşünceler ve okuma notları.</p></div>
             {publicProfileId === userId && <form className="author-post-composer" onSubmit={createAuthorPost}>
               <label htmlFor="profile-post-content">Aklından geçenleri paylaş</label>
-              <textarea id="profile-post-content" rows={3} maxLength={2000} value={postContent} onChange={e=>setPostContent(e.target.value)} placeholder="Bir kitap, bir cümle, bir fikir ya da yazma sürecinden küçük bir not…"/>
-              <div><span>{postContent.length}/2000</span><button className="button" disabled={postBusy || !postContent.trim()}>{postBusy ? 'Paylaşılıyor…' : 'Paylaş'}</button></div>
+              <textarea id="profile-post-content" rows={3} maxLength={140} value={postContent} onChange={e=>setPostContent(e.target.value)} placeholder="Bir kitap, bir cümle, bir fikir ya da yazma sürecinden küçük bir not…"/>
+              <div><span>{postContent.length}/140</span><button className="button" disabled={postBusy || !postContent.trim()}>{postBusy ? 'Paylaşılıyor…' : 'Paylaş'}</button></div>
             </form>}
             {authorPosts.length ? <div className="author-post-list">{authorPosts.map(post => <article className="author-post-card" key={post.id}>
               <div className="author-post-head">
@@ -2193,7 +2193,7 @@ export default function App() {
             </div>
             {postType === 'poll' ? <>
               <label className="feed-composer-label" htmlFor="feed-poll-question">Anket sorusu</label>
-              <input id="feed-poll-question" className="feed-composer-input" maxLength={240} value={postPollQuestion} onChange={event => setPostPollQuestion(event.target.value)} placeholder="Topluluğa ne sormak istiyorsun?"/>
+              <input id="feed-poll-question" className="feed-composer-input" maxLength={140} value={postPollQuestion} onChange={event => setPostPollQuestion(event.target.value)} placeholder="Topluluğa ne sormak istiyorsun?"/>
               <div className="feed-poll-builder">
                 {postPollOptions.map((option, index) => <div className="feed-poll-option-editor" key={index}><input aria-label={'Seçenek ' + (index + 1)} maxLength={100} value={option} onChange={event => setPostPollOptions(current => current.map((item, itemIndex) => itemIndex === index ? event.target.value : item))} placeholder={'Seçenek ' + (index + 1)}/>{postPollOptions.length > 2 && <button type="button" onClick={() => setPostPollOptions(current => current.filter((_, itemIndex) => itemIndex !== index))} aria-label="Seçeneği kaldır">×</button>}</div>)}
                 {postPollOptions.length < 8 && <button type="button" className="text-button" onClick={() => setPostPollOptions(current => [...current, ''])}>+ Seçenek ekle</button>}
@@ -2204,10 +2204,10 @@ export default function App() {
             </> : <>
               {postType === 'quote' && <div className="feed-quote-fields"><input aria-label="Eser adı" maxLength={120} value={postQuoteTitle} onChange={event => setPostQuoteTitle(event.target.value)} placeholder="Eser adı (isteğe bağlı)"/><input aria-label="Alıntının yazarı" maxLength={120} value={postQuoteAuthor} onChange={event => setPostQuoteAuthor(event.target.value)} placeholder="Yazar (isteğe bağlı)"/></div>}
               <label className="feed-composer-label" htmlFor="feed-post-content">{postType === 'quote' ? 'Alıntı metni' : postType === 'photo' ? 'Fotoğraflarına bir not ekle (isteğe bağlı)' : 'Paylaşım metni'}</label>
-              <textarea id="feed-post-content" rows={4} maxLength={5000} value={postContent} onChange={event => setPostContent(event.target.value)} placeholder={postType === 'quote' ? 'Paylaşmak istediğin alıntıyı buraya yaz…' : postType === 'photo' ? 'Bu fotoğrafların hikâyesi…' : 'Bir kitap, bir cümle, bir fikir ya da yazma sürecinden küçük bir not…'}/>
+              <textarea id="feed-post-content" rows={4} maxLength={140} value={postContent} onChange={event => setPostContent(event.target.value)} placeholder={postType === 'quote' ? 'Paylaşmak istediğin alıntıyı buraya yaz…' : postType === 'photo' ? 'Bu fotoğrafların hikâyesi…' : 'Bir kitap, bir cümle, bir fikir ya da yazma sürecinden küçük bir not…'}/>
               {postType === 'photo' && <div className="feed-photo-picker"><label htmlFor="feed-photo-files"><span>＋</span> Fotoğraf ekle <small>En fazla 8 fotoğraf · JPG, PNG, WebP · 8 MB / fotoğraf</small></label><input id="feed-photo-files" type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={handlePostMediaChange}/>{postMediaFiles.length > 0 && <div className="feed-photo-previews">{postMediaFiles.map((item, index) => <div key={item.preview}><img src={item.preview} alt={'Fotoğraf önizlemesi ' + (index + 1)}/><button type="button" onClick={() => { URL.revokeObjectURL(item.preview); setPostMediaFiles(current => current.filter((_, itemIndex) => itemIndex !== index)); }} aria-label="Fotoğrafı kaldır">×</button></div>)}</div>}</div>}
             </>}
-            <div className="feed-composer-footer"><span>{postContent.length}/5000</span><button className="button" disabled={postBusy || (postType === 'text' && !postContent.trim()) || (postType === 'quote' && !postContent.trim()) || (postType === 'photo' && !postMediaFiles.length) || (postType === 'poll' && (!postPollQuestion.trim() || postPollOptions.filter(item => item.trim()).length < 2))}>{postBusy ? 'Paylaşılıyor…' : 'Paylaşımı yayımla'}</button></div>
+            <div className="feed-composer-footer"><span>{(postType === 'poll' ? postPollQuestion : postContent).length}/140</span><button className="button" disabled={postBusy || (postType === 'text' && !postContent.trim()) || (postType === 'quote' && !postContent.trim()) || (postType === 'photo' && !postMediaFiles.length) || (postType === 'poll' && (!postPollQuestion.trim() || postPollOptions.filter(item => item.trim()).length < 2))}>{postBusy ? 'Paylaşılıyor…' : 'Paylaşımı yayımla'}</button></div>
           </form>
           <div className="author-post-list community-post-list">{feedPosts.length ? feedPosts.map(post => <article className="author-post-card" key={post.id}>
             <div className="author-post-head">

@@ -125,3 +125,8 @@
   .hangman-ranking li{padding:3px}
   .hangman-round-history>ol>li{padding:3px}
 }
+
+@media(min-width:851px){
+  .hangman-page:has(.hangman-room-layout){position:relative}
+  .hangman-page:has(.hangman-room-layout)>.hangman-final-results{display:none}
+}

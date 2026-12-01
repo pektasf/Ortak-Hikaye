@@ -152,13 +152,13 @@ end $$;
 
 create or replace function public.guess_hangman_letter(p_room_id uuid,p_letter text)
 returns jsonb language plpgsql security definer set search_path=public,private as $$
-declare v_room public.hangman_rooms%rowtype; v_secret private.hangman_room_secrets%rowtype; v_letter text; v_correct boolean; v_next integer; v_count integer; v_won boolean;
+declare v_room public.hangman_rooms%rowtype; v_secret private.hangman_room_secrets%rowtype; v_letter text; v_correct boolean; v_next integer; v_count integer; v_won boolean; v_current_player uuid;
 begin
   if auth.uid() is null then raise exception 'Önce giriş yapmalısın.'; end if;
   select * into v_room from public.hangman_rooms where id=p_room_id for update;
   if not found or v_room.status<>'running' then raise exception 'Oyun harf tahmini kabul etmiyor.'; end if;
-  select user_id into v_room.winner_id from public.hangman_room_players where room_id=p_room_id and position=v_room.current_turn_position;
-  if v_room.winner_id is distinct from auth.uid() then raise exception 'Şu an başka bir oyuncunun sırası.'; end if;
+  select user_id into v_current_player from public.hangman_room_players where room_id=p_room_id and position=v_room.current_turn_position;
+  if v_current_player is distinct from auth.uid() then raise exception 'Şu an başka bir oyuncunun sırası.'; end if;
   v_letter:=upper(btrim(coalesce(p_letter,'')));
   if char_length(v_letter)<>1 or v_letter !~ '^[A-ZÇĞİÖŞÜ]$' then raise exception 'Tek bir Türkçe harf seçmelisin.'; end if;
   select * into v_secret from private.hangman_room_secrets where room_id=p_room_id for update;

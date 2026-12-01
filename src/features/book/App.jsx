@@ -1092,15 +1092,20 @@ export default function App() {
   async function loadAdminData() {
     if (role !== 'owner') return;
     setAdminLoading(true);
-    const [{ data: users, error: usersError }, { data: audit, error: auditError }] = await Promise.all([
-      supabase.rpc('admin_list_users'),
-      supabase.from('admin_audit_log').select('*').order('created_at', { ascending: false }).limit(30)
-    ]);
-    if (usersError) setNotice('Kullanıcı listesi yüklenemedi: ' + usersError.message);
-    else setAdminUsers(users || []);
-    if (auditError) setNotice('Yönetim kayıtları yüklenemedi: ' + auditError.message);
-    else setAdminAudit(audit || []);
-    setAdminLoading(false);
+    try {
+      const [{ data: userData, error: usersError }, { data: audit, error: auditError }] = await Promise.all([
+        supabase.functions.invoke('admin-moderation', { body: { action: 'list_users' } }),
+        supabase.from('admin_audit_log').select('*').order('created_at', { ascending: false }).limit(30)
+      ]);
+      if (usersError || userData?.error) setNotice('Kullanıcı listesi yüklenemedi: ' + (userData?.error || usersError?.message || 'Bilinmeyen hata'));
+      else setAdminUsers(userData?.users || []);
+      if (auditError) setNotice('Yönetim kayıtları yüklenemedi: ' + auditError.message);
+      else setAdminAudit(audit || []);
+    } catch (error) {
+      setNotice('Yönetim verileri yüklenemedi: ' + (error?.message || 'Bağlantı hatası'));
+    } finally {
+      setAdminLoading(false);
+    }
   }
 
   async function runAdminAction(action, payload = {}) {

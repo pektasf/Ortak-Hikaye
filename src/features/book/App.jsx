@@ -2333,6 +2333,16 @@ export default function App() {
           <div><span className="eyebrow">YAZAR ÇALIŞMA ALANI</span><h1>{book?.title || 'Ortak Roman'}</h1><p>{book?.subtitle || 'Bir hikâye, birçok ses'}</p></div>
           <div className="workspace-stats"><strong>{stories.length}</strong><span>hikâye</span><i></i><strong>{publishedChapters}</strong><span>yayındaki bölüm</span></div>
         </section>
+        {role === 'owner' && <section className="panel settings-panel workspace-settings">
+          <span className="eyebrow">ANA YÖNETİCİ · KİTAP AYARLARI</span><h2>Kitap bilgileri</h2>
+          <form onSubmit={saveBookSettings}>
+            <label>Kitap başlığı<input required maxLength={100} value={settings.title} onChange={e => {setSettings(v => ({...v,title:e.target.value}));setSettingsDirty(true);}}/></label>
+            <label>Alt başlık<input maxLength={160} value={settings.subtitle} onChange={e => {setSettings(v => ({...v,subtitle:e.target.value}));setSettingsDirty(true);}}/></label>
+            <label>Kitap açıklaması<textarea rows={3} value={settings.note} onChange={e => {setSettings(v => ({...v,note:e.target.value}));setSettingsDirty(true);}}/></label>
+            <div className="settings-numbers"><label>Kitap toplam kelime sınırı<input type="number" min="0" step="100" value={settings.target_words} onChange={e => {setSettings(v => ({...v,target_words:e.target.value}));setSettingsDirty(true);}}/><small>0 = kitap genelinde sınır yok</small></label><label>Ek kelime payı<input type="number" min="0" step="100" value={settings.extension_words} onChange={e => {setSettings(v => ({...v,extension_words:e.target.value}));setSettingsDirty(true);}}/><small>Kesin sınır = hedef + ek pay</small></label></div>
+            <div className="settings-actions"><span>Kitap sınırı, altındaki tüm hikâyelerin toplamına uygulanır. Hikâye ve bölüm sınırları ayrıca ayarlanır.</span><button className="button" disabled={settingsBusy || !settingsDirty}>{settingsBusy ? 'Kaydediliyor…' : 'Ayarları kaydet'}</button></div>
+          </form>
+        </section>}
         <section className="workspace-grid">
           <aside className="workspace-sidebar">
             <div className="sidebar-heading"><div><span className="eyebrow">KÜTÜPHANE</span><h2>Hikâyeler</h2></div><span className="story-count">{stories.length}</span></div>
@@ -2536,16 +2546,6 @@ export default function App() {
             </div>}
           </section>
         </section>
-        {role === 'owner' && <section className="panel settings-panel workspace-settings">
-          <span className="eyebrow">ANA YÖNETİCİ · KİTAP AYARLARI</span><h2>Kitap bilgileri</h2>
-          <form onSubmit={saveBookSettings}>
-            <label>Kitap başlığı<input required maxLength={100} value={settings.title} onChange={e => {setSettings(v => ({...v,title:e.target.value}));setSettingsDirty(true);}}/></label>
-            <label>Alt başlık<input maxLength={160} value={settings.subtitle} onChange={e => {setSettings(v => ({...v,subtitle:e.target.value}));setSettingsDirty(true);}}/></label>
-            <label>Kitap açıklaması<textarea rows={3} value={settings.note} onChange={e => {setSettings(v => ({...v,note:e.target.value}));setSettingsDirty(true);}}/></label>
-            <div className="settings-numbers"><label>Kitap toplam kelime sınırı<input type="number" min="0" step="100" value={settings.target_words} onChange={e => {setSettings(v => ({...v,target_words:e.target.value}));setSettingsDirty(true);}}/><small>0 = kitap genelinde sınır yok</small></label><label>Ek kelime payı<input type="number" min="0" step="100" value={settings.extension_words} onChange={e => {setSettings(v => ({...v,extension_words:e.target.value}));setSettingsDirty(true);}}/><small>Kesin sınır = hedef + ek pay</small></label></div>
-            <div className="settings-actions"><span>Kitap sınırı, altındaki tüm hikâyelerin toplamına uygulanır. Hikâye ve bölüm sınırları ayrıca ayarlanır.</span><button className="button" disabled={settingsBusy || !settingsDirty}>{settingsBusy ? 'Kaydediliyor…' : 'Ayarları kaydet'}</button></div>
-          </form>
-        </section>}
         </>}
       </>}
       {notice && <div className="notice" role="status" aria-live="polite"><span className="notice-mark" aria-hidden="true">✦</span><span className="notice-text">{notice}</span><button type="button" onClick={() => setNotice('')} aria-label="Bildirimi kapat">×</button></div>}

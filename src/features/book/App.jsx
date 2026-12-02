@@ -2048,6 +2048,7 @@ export default function App() {
   setReaderTone,
   setReaderFocusMode,
   readerSelectedSentence,
+  captureSentenceSelection,
   addReaderSentenceHighlight,
   isCompactReader,
   effectiveReaderLayout,

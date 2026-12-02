@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase/client.js';
 import './word-chain-room.css';
+import './live-games-editorial.css';
 
 const MAX_PLAYERS = 50;
 const MIN_TURN_SECONDS = 3;

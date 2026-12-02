@@ -1,0 +1,103 @@
+/* Hangman — matching editorial live-game visual language */
+.hangman-lobby-grid { gap: 24px; }
+.hangman-lobby-grid .word-room-card,
+.hangman-side .word-room-card {
+  border: 1px solid #e7e2d6;
+  border-radius: 20px;
+  background: #fffefa;
+  box-shadow: 0 16px 42px rgba(44,35,24,.045);
+}
+.hangman-lobby-grid h2,
+.hangman-side h2 {
+  color: #211f1b;
+  font: 600 1.55rem/1.12 Georgia,serif;
+  letter-spacing: -.025em;
+}
+.hangman-lobby-grid label { color: #514b43; font-size: .84rem; }
+.hangman-lobby-grid input,
+.hangman-lobby-grid select {
+  min-height: 47px;
+  border-color: #e4dfd4;
+  border-radius: 11px;
+  background: #fff;
+  transition: border-color .18s ease,box-shadow .18s ease;
+}
+.hangman-lobby-grid input:focus,
+.hangman-lobby-grid select:focus {
+  border-color: #b87555;
+  box-shadow: 0 0 0 3px rgba(185,101,67,.12);
+  outline: none;
+}
+.hangman-board {
+  border: 1px solid #e7e2d6;
+  border-radius: 22px;
+  background: #fffefa;
+  box-shadow: 0 16px 42px rgba(44,35,24,.045);
+}
+.hangman-board-top .eyebrow {
+  color: #b96543;
+  font: 700 .63rem/1.4 monospace;
+  letter-spacing: .18em;
+}
+.hangman-board-top strong { color: #211f1b; font-size: 1.2rem; }
+.hangman-drawing { stroke: #8f654d; }
+.hangman-word {
+  color: #211f1b;
+  font-size: clamp(1.7rem,4.5vw,2.7rem);
+  letter-spacing: .2em;
+}
+.hangman-turn {
+  border: 1px solid #eee7dc;
+  background: #f8f6ef;
+}
+.hangman-turn strong { color: #211f1b; }
+.hangman-turn em { color: #a85f40; }
+.hangman-alphabet { gap: 9px; }
+.hangman-alphabet button {
+  border-color: #e7e2d6;
+  border-radius: 11px;
+  background: #fbfaf5;
+  color: #29251f;
+  transition: transform .16s ease,border-color .16s ease,background .16s ease;
+}
+.hangman-alphabet button:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: #c18a6d;
+  background: #fffdfa;
+}
+.hangman-alphabet button.is-correct {
+  border-color: #b9d0b8;
+  background: #edf3e9;
+  color: #365b37;
+}
+.hangman-alphabet button.is-wrong {
+  border-color: #e4c7bd;
+  background: #f7ece7;
+  color: #94513f;
+}
+.hangman-game-progress,
+.hangman-scoring-note,
+.hangman-waiting,
+.hangman-result {
+  border: 1px solid #eee7dc;
+  border-radius: 13px;
+  background: #f8f6ef;
+}
+.hangman-progress-track>span { background: #b96543; }
+.hangman-ranking li.is-me { background: #f8f5ed; }
+.hangman-ranking li.is-active { outline-color: #b96543; }
+.hangman-guess-list li { border-color: #eee9df; }
+.hangman-guess-list li b { background: #f8f6ef; }
+.hangman-side .button { border-radius: 999px; }
+.hangman-room-layout { gap: 24px; }
+.hangman-page,
+.hangman-room-page { color: #211f1b; }
+@media(max-width:600px) {
+  .hangman-lobby-grid { gap: 16px; }
+  .hangman-board { padding: 19px 14px; }
+  .hangman-alphabet { gap: 6px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .hangman-alphabet button,
+  .hangman-progress-track>span { transition:none !important; }
+}

@@ -18,6 +18,7 @@ import '../../styles/admin-moderation.css';
 import '../../styles/stability-fixes.css';
 import { findReaderAuthorBlock, findReaderParagraphOffset, getReaderParagraphCredits } from './reader-attribution.js';
 import { normalizeWriterPaste } from './writer-input.js';
+import { hasUnsavedWriterChanges } from './writer-session.js';
 import { resolveActiveStoryId } from './workspace-restore.js';
 import { parseNavigationHash, resolveInitialNavigation } from './navigation-state.js';
 import { useAppNavigation } from './use-app-navigation.js';
@@ -1895,7 +1896,16 @@ export default function App() {
   }
 
   async function exitWritingStudio() {
-    if (editorDirty && !window.confirm('Kaydedilmemiş değişikliklerin var. Yazma alanından çıkmak istiyor musun?')) return;
+    const hasUnsavedContent = hasUnsavedWriterChanges({
+      editorDirty,
+      editorContent,
+      chapterContent: activeChapter?.content,
+      editorTitle,
+      chapterTitle: activeChapter?.title,
+      editorStatus,
+      chapterStatus: activeChapter?.status,
+    });
+    if (hasUnsavedContent && !window.confirm('Kaydedilmemiş değişikliklerin var. Yazma alanından çıkmak istiyor musun?')) return;
     // Release the chapter immediately before leaving so the next writer does not
     // have to wait for the lease timeout.
     if (writingLock?.acquired && activeChapterId) {

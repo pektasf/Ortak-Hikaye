@@ -20,6 +20,7 @@ export default function ReaderPage({
   setReaderTone,
   setReaderFocusMode,
   readerSelectedSentence,
+  captureSentenceSelection,
   addReaderSentenceHighlight,
   isCompactReader,
   effectiveReaderLayout,

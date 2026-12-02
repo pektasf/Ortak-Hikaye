@@ -19,6 +19,7 @@ import '../../styles/stability-fixes.css';
 import { findReaderAuthorBlock, findReaderParagraphOffset, getReaderParagraphCredits } from './reader-attribution.js';
 import { normalizeWriterPaste } from './writer-input.js';
 import { hasUnsavedWriterChanges } from './writer-session.js';
+import { resolveRestorableWriterDraft } from './writer-draft.js';
 import { resolveActiveStoryId } from './workspace-restore.js';
 import { parseNavigationHash, resolveInitialNavigation } from './navigation-state.js';
 import { useAppNavigation } from './use-app-navigation.js';
@@ -502,8 +503,8 @@ export default function App() {
     const localKey='ortak_roman_draft:'+userId+':'+chapterId;let localDraft=null;try{localDraft=JSON.parse(window.localStorage.getItem(localKey)||'null');}catch{localDraft=null;}
     const {data:remoteDraft,error:draftError}=await supabase.from('chapter_drafts').select('title,status,blocks,updated_at').eq('chapter_id',chapterId).eq('user_id',userId).maybeSingle();
     if(draftError)setNotice('Taslak kontrol edilemedi: '+draftError.message);
-    const newest=[remoteDraft,localDraft].filter(item=>item?.updated_at&&Array.isArray(item.blocks)).sort((a,b)=>new Date(b.updated_at)-new Date(a.updated_at))[0];
-    if(newest&&new Date(newest.updated_at).getTime()>new Date(chapters.find(item=>item.id===chapterId)?.updated_at||0).getTime()){setEditorTitle(newest.title||activeChapter?.title||'');setEditorStatus(newest.status||'draft');const serverBlocks=new Map(blocks.filter(item=>item.id).map(item=>[item.id,item]));const restored=mergeProtectedBlocksForDraft(newest.blocks.map(item=>{const saved=item.id?serverBlocks.get(item.id):null;if(saved&&saved.author_id!==userId)return {...saved};return {...item,id:saved?.id||null,author_id:saved?.author_id||userId,updated_by:userId};}),blocks,userId);setEditorBlocks(restored);setEditorContent(restored.map(item=>item.content).join('\n\n'));setEditorDirty(true);}
+    const newest=resolveRestorableWriterDraft({remoteDraft,localDraft,chapterUpdatedAt:chapters.find(item=>item.id===chapterId)?.updated_at});
+    if(newest){setEditorStatus(newest.status||'draft');const serverBlocks=new Map(blocks.filter(item=>item.id).map(item=>[item.id,item]));const restored=mergeProtectedBlocksForDraft(newest.blocks.map(item=>{const saved=item.id?serverBlocks.get(item.id):null;if(saved&&saved.author_id!==userId)return {...saved};return {...item,id:saved?.id||null,author_id:saved?.author_id||userId,updated_by:userId};}),blocks,userId);setEditorBlocks(restored);setEditorContent(restored.map(item=>item.content).join('\n\n'));setEditorDirty(true);}
     const { data: highlights, error: highlightError } = await supabase
       .from('chapter_sentence_highlights')
       .select('id,chapter_id,block_id,author_id,sentence_text,start_offset,end_offset,created_at')

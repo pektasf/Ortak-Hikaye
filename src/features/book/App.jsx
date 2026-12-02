@@ -91,7 +91,7 @@ function renderReaderParagraph(content, blocks, highlights, key, sourceBlockId =
     : block ? findReaderParagraphOffset(content, block.content) : 0;
   return (
     <div className="reader-paragraph-group" key={key}>
-      <p className="reader-attributed-text" data-block-id={block?.id || undefined} data-block-offset={blockOffset}>
+      <p className="reader-attributed-text" data-block-id={block?.id || undefined} data-block-offset={blockOffset} title={authorName ? `Yazar: ${authorName}` : undefined}>
         {renderReaderHighlightedText(content, block?.id, blockOffset, highlights)}
       </p>
       {authorName && <div className="reader-paragraph-credits" aria-label="Paragraf yazarı">

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase/client.js';
 import './hangman-room.css';
+import './live-games-hangman-editorial.css';
 
 const ALPHABET = 'ABCÇDEFGĞHIİJKLMNOÖPRSŞTUÜVYZ'.split('');
 const HANGMAN_CATEGORIES = ['Karışık','Doğa','Eşyalar','Ev ve yaşam','Genel','Hayvanlar','Kültür','Mekânlar','Meslekler','Ulaşım','Yiyecekler','Bilim','Teknoloji','Spor','Tarih','Müzik'];

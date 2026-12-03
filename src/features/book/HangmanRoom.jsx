@@ -3,7 +3,7 @@ import { supabase } from '../../lib/supabase/client.js';
 import './hangman-room.css';
 import './live-games-hangman-editorial.css';
 import './hangman-flow-fix.css';
-import { getHangmanResultTitle } from './hangman-state.js';
+import { getHangmanResultTitle, getHangmanWinner } from './hangman-state.js';
 
 const ALPHABET = 'ABCÇDEFGĞHIİJKLMNOÖPRSŞTUÜVYZ'.split('');
 const HANGMAN_CATEGORIES = ['Karışık','Doğa','Eşyalar','Ev ve yaşam','Genel','Hayvanlar','Kültür','Mekânlar','Meslekler','Ulaşım','Yiyecekler','Bilim','Teknoloji','Spor','Tarih','Müzik'];
@@ -84,7 +84,7 @@ export default function HangmanRoom({ userId, onBack, initialInviteCode = '', on
   const solvedWords = wordHistory.filter(item => item.solved).length;
   const currentCorrect = roundGuesses.filter(item => item.is_correct).length;
   const currentWrong = roundGuesses.filter(item => !item.is_correct).length;
-  const champion = room?.winner_id ? leaderboard.find(player => player.user_id === room.winner_id) || null : null;
+  const champion = getHangmanWinner(room, leaderboard);
 
   const refresh = useCallback(async (id = roomId) => {
     if (!id) return;
@@ -327,7 +327,7 @@ export default function HangmanRoom({ userId, onBack, initialInviteCode = '', on
     </header>
     <section className="word-room-card hangman-scoreboard-card">
       <div className="hangman-scoreboard-title"><span className="eyebrow">SONUÇLAR</span><strong>{getHangmanResultTitle(room, leaderboard)}</strong></div>
-      {leaderboard.length > 0 && <div className="hangman-podium">{leaderboard.slice(0,3).map((player,index)=><div key={player.user_id} className={'hangman-podium-place place-'+(index+1)}><span>{index===0?'🥇':index===1?'🥈':'🥉'}</span><strong>{player.display_name}</strong><b>{player.score} puan</b><small>{player.solved_words} kelime buldu</small></div>)}</div>}
+      {champion && <div className="hangman-podium"><div className="hangman-podium-place place-1"><span>🏆</span><strong>{champion.display_name}</strong><b>{champion.score} puan</b><small>{champion.solved_words} kelime buldu</small></div></div>}{!champion && <p className="hangman-no-winner" role="status">Bu oyun kazanan belirlenmeden sona erdi. Aşağıda oyuncuların mevcut puanları yer alıyor.</p>}
       <ol className="hangman-scoreboard-list">{leaderboard.map((player,index)=><li key={player.user_id} className={player.user_id===userId?'is-me':''}><span className="hangman-scoreboard-rank">{index+1}</span><div><strong>{player.display_name}{player.user_id===userId?' · Sen':''}</strong><small>{player.solved_words} kelime · {player.correct_letters} doğru harf · {player.wrong_letters} yanlış harf</small></div><b>{player.score}<small>puan</small></b></li>)}</ol>
       <div className="hangman-scoreboard-actions">
         <button type="button" className="button" onClick={newGame}>Yeniden başla</button>

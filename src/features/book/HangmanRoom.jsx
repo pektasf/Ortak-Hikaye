@@ -3,7 +3,7 @@ import { supabase } from '../../lib/supabase/client.js';
 import './hangman-room.css';
 import './live-games-hangman-editorial.css';
 import './hangman-flow-fix.css';
-import { getHangmanResultTitle, getHangmanWinner } from './hangman-state.js';
+import { getHangmanResultTitle, getHangmanWinner, shouldDiscardRestoredHangmanRoom } from './hangman-state.js';
 
 const ALPHABET = 'ABCÇDEFGĞHIİJKLMNOÖPRSŞTUÜVYZ'.split('');
 const HANGMAN_CATEGORIES = ['Karışık','Doğa','Eşyalar','Ev ve yaşam','Genel','Hayvanlar','Kültür','Mekânlar','Meslekler','Ulaşım','Yiyecekler','Bilim','Teknoloji','Spor','Tarih','Müzik'];
@@ -119,10 +119,32 @@ export default function HangmanRoom({ userId, onBack, initialInviteCode = '', on
 
   useEffect(() => {
     if (!roomId) return;
-    refresh(roomId);
-    const timer = window.setInterval(() => refresh(roomId), 1400);
-    return () => window.clearInterval(timer);
-  }, [roomId, refresh]);
+    let active = true;
+    const loadRoom = async ({ restoring = false } = {}) => {
+      const { data, error } = await supabase.rpc('get_hangman_room_status', { p_room_id: roomId });
+      if (!active) return;
+      if (error) {
+        setNotice(error.message);
+        return;
+      }
+      // A finished room is useful as a scoreboard only during the session that
+      // ended it. Never resurrect an old finished match from localStorage.
+      if (restoring && shouldDiscardRestoredHangmanRoom(data?.room)) {
+        try { window.localStorage.removeItem('ortak_roman_hangman_room'); } catch {}
+        setRoomState(null);
+        setRoomId('');
+        setNotice('Önceki oyun sona ermiş. Yeni bir oyun kurabilir veya davet koduyla katılabilirsin.');
+        return;
+      }
+      setRoomState(data);
+    };
+    loadRoom({ restoring: true });
+    const timer = window.setInterval(() => loadRoom(), 1400);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [roomId]);
 
   useEffect(() => {
     if (room?.status !== 'running' || !room.turn_started_at) return;
@@ -239,6 +261,7 @@ export default function HangmanRoom({ userId, onBack, initialInviteCode = '', on
   };
 
   const newGame = () => {
+    try { window.localStorage.removeItem('ortak_roman_hangman_room'); } catch {}
     setRoomId('');
     setRoomState(null);
     setWordGuess('');
@@ -246,7 +269,11 @@ export default function HangmanRoom({ userId, onBack, initialInviteCode = '', on
   };
 
   const exitToLiveGames = ({ preserveRoom = false } = {}) => {
-    if (!preserveRoom) setRoomId('');
+    if (!preserveRoom) {
+      // Clear synchronously: the component may unmount before the roomId effect runs.
+      try { window.localStorage.removeItem('ortak_roman_hangman_room'); } catch {}
+      setRoomId('');
+    }
     setRoomState(null);
     setWordGuess('');
     onBack();

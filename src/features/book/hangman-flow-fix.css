@@ -1,0 +1,6 @@
+.hangman-header-actions{grid-column:2;grid-row:1/4;align-self:center;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.hangman-end-button{min-height:42px;padding:0 15px;border:1px solid #e4c7bd;border-radius:12px;background:#fbefec;color:#8f3f35;font:600 .82rem system-ui;cursor:pointer}
+.hangman-end-button:hover:not(:disabled){background:#f5e2dc}
+.hangman-end-button:disabled{opacity:.5;cursor:wait}
+.hangman-start-requirement{display:block;margin:0 0 10px;color:#746f66;line-height:1.55}
+@media(max-width:600px){.hangman-header-actions{grid-column:1/-1;grid-row:auto;justify-content:flex-start;margin-top:8px}}

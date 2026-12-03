@@ -176,6 +176,7 @@ export default function App() {
   const [settings, setSettings] = useState({ title: '', subtitle: '', note: '', target_words: 1000, extension_words: 1000 });
   const [settingsDirty, setSettingsDirty] = useState(false);
   const [settingsBusy, setSettingsBusy] = useState(false);
+  const [bookSettingsOpen, setBookSettingsOpen] = useState(false);
   const [stories, setStories] = useState([]);
   const [activeStoryId, setActiveStoryId] = useState(() => {
     try {
@@ -306,6 +307,12 @@ export default function App() {
   const consumeHangmanInvite = useCallback(() => { setHangmanInviteCode(''); try { window.localStorage.removeItem('ortak_roman_hangman_invite'); } catch {} }, []);
 
   useEffect(() => { setNavOpen(false); }, [view]);
+  useEffect(() => {
+    if (!bookSettingsOpen) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = previousOverflow; };
+  }, [bookSettingsOpen]);
   useEffect(() => { if (view === 'feed' && session?.user?.id) loadAuthorPosts(null); }, [view, session?.user?.id]);
   useEffect(() => {
     if (!session?.user?.id || !['feed', 'profile'].includes(view)) return;
@@ -2153,18 +2160,50 @@ export default function App() {
         </section> : <>
         <section className="workspace-heading">
           <div><span className="eyebrow">YAZAR ÇALIŞMA ALANI</span><h1>{book?.title || 'Ortak Roman'}</h1><p>{book?.subtitle || 'Bir hikâye, birçok ses'}</p></div>
-          <div className="workspace-stats"><strong>{stories.length}</strong><span>hikâye</span><i></i><strong>{publishedChapters}</strong><span>yayındaki bölüm</span></div>
+          <div className="workspace-heading-tools">
+            <div className="workspace-stats"><strong>{stories.length}</strong><span>hikâye</span><i></i><strong>{publishedChapters}</strong><span>yayındaki bölüm</span></div>
+            {role === 'owner' && <button type="button" className="book-settings-trigger" onClick={() => setBookSettingsOpen(true)} aria-haspopup="dialog" aria-expanded={bookSettingsOpen}><span aria-hidden="true">⚙</span><span><strong>Kitap ayarları</strong><small>Bilgiler ve sınırlar</small></span><span className="book-settings-chevron" aria-hidden="true">↗</span></button>}
+          </div>
         </section>
-        {role === 'owner' && <section className="panel settings-panel workspace-settings">
-          <span className="eyebrow">ANA YÖNETİCİ · KİTAP AYARLARI</span><h2>Kitap bilgileri</h2>
-          <form onSubmit={saveBookSettings}>
-            <label>Kitap başlığı<input required maxLength={100} value={settings.title} onChange={e => {setSettings(v => ({...v,title:e.target.value}));setSettingsDirty(true);}}/></label>
-            <label>Alt başlık<input maxLength={160} value={settings.subtitle} onChange={e => {setSettings(v => ({...v,subtitle:e.target.value}));setSettingsDirty(true);}}/></label>
-            <label>Kitap açıklaması<textarea rows={3} value={settings.note} onChange={e => {setSettings(v => ({...v,note:e.target.value}));setSettingsDirty(true);}}/></label>
-            <div className="settings-numbers"><label>Kitap toplam kelime sınırı<input type="number" min="0" step="100" value={settings.target_words} onChange={e => {setSettings(v => ({...v,target_words:e.target.value}));setSettingsDirty(true);}}/><small>0 = kitap genelinde sınır yok</small></label><label>Ek kelime payı<input type="number" min="0" step="100" value={settings.extension_words} onChange={e => {setSettings(v => ({...v,extension_words:e.target.value}));setSettingsDirty(true);}}/><small>Kesin sınır = hedef + ek pay</small></label></div>
-            <div className="settings-actions"><span>Kitap sınırı, altındaki tüm hikâyelerin toplamına uygulanır. Hikâye ve bölüm sınırları ayrıca ayarlanır.</span><button className="button" disabled={settingsBusy || !settingsDirty}>{settingsBusy ? 'Kaydediliyor…' : 'Ayarları kaydet'}</button></div>
-          </form>
-        </section>}
+        {role === 'owner' && bookSettingsOpen && <div className="book-settings-overlay" role="presentation" onMouseDown={e => {if(e.target===e.currentTarget){if(settingsDirty && !window.confirm('Kaydedilmemiş kitap ayarların var. Değişiklikleri atmadan kapatmak istiyor musun?')) return;setBookSettingsOpen(false);}}}>
+          <section className="book-settings-dialog" role="dialog" aria-modal="true" aria-labelledby="book-settings-title" aria-describedby="book-settings-description" onKeyDown={e => {
+              if(e.key==='Escape'){if(settingsDirty && !window.confirm('Kaydedilmemiş kitap ayarların var. Değişiklikleri atmadan kapatmak istiyor musun?')) return;setBookSettingsOpen(false);return;}
+              if(e.key==='Tab'){
+                const items=Array.from(e.currentTarget.querySelectorAll('button:not([disabled]),input:not([disabled]),textarea:not([disabled]),select:not([disabled]),a[href]'));
+                if(!items.length)return;
+                const first=items[0],last=items[items.length-1];
+                if(e.shiftKey && document.activeElement===first){e.preventDefault();last.focus();}
+                else if(!e.shiftKey && document.activeElement===last){e.preventDefault();first.focus();}
+              }
+            }}>
+            <header className="book-settings-header">
+              <div><span className="eyebrow">YÖNETİM MERKEZİ / KİTAP</span><h2 id="book-settings-title">Kitap ayarları</h2><p id="book-settings-description">Eserinin kimliğini ve bütün hikâyeler için geçerli sınırları yönet.</p></div>
+              <button type="button" className="book-settings-close" autoFocus aria-label="Kitap ayarlarını kapat" onClick={() => {if(settingsDirty && !window.confirm('Kaydedilmemiş kitap ayarların var. Değişiklikleri atmadan kapatmak istiyor musun?')) return;setBookSettingsOpen(false);}}>×</button>
+            </header>
+            <form className="book-settings-form" onSubmit={saveBookSettings}>
+              <div className="book-settings-main">
+                <section className="book-settings-section">
+                  <div className="book-settings-section-heading"><span>01</span><div><h3>Kitap kimliği</h3><p>Okurların ve yazarların göreceği temel bilgiler.</p></div></div>
+                  <label className="book-settings-field">Kitap başlığı<input required maxLength={100} value={settings.title} onChange={e => {setSettings(v => ({...v,title:e.target.value}));setSettingsDirty(true);}} placeholder="Kitabının adı"/></label>
+                  <label className="book-settings-field">Alt başlık <span>İsteğe bağlı</span><input maxLength={160} value={settings.subtitle} onChange={e => {setSettings(v => ({...v,subtitle:e.target.value}));setSettingsDirty(true);}} placeholder="Kitabını anlatan kısa bir cümle"/></label>
+                  <label className="book-settings-field">Kitap açıklaması <span>İsteğe bağlı</span><textarea rows={4} value={settings.note} onChange={e => {setSettings(v => ({...v,note:e.target.value}));setSettingsDirty(true);}} placeholder="Bu kitabın dünyasını, amacını veya okura vermek istediğin hissi anlat…"/></label>
+                </section>
+                <section className="book-settings-section book-settings-limits">
+                  <div className="book-settings-section-heading"><span>02</span><div><h3>Kelime sınırları</h3><p>Kitabın tamamındaki hikâyelerin toplam kelime hedefini belirle.</p></div></div>
+                  <div className="book-settings-number-grid">
+                    <label className="book-settings-field">Toplam kelime hedefi<input type="number" min="0" step="100" value={settings.target_words} onChange={e => {setSettings(v => ({...v,target_words:e.target.value}));setSettingsDirty(true);}}/><small>0 girersen kitap için hedef belirlenmez.</small></label>
+                    <label className="book-settings-field">Ek kelime payı<input type="number" min="0" step="100" value={settings.extension_words} onChange={e => {setSettings(v => ({...v,extension_words:e.target.value}));setSettingsDirty(true);}}/><small>Hedef aşıldığında tanınacak ilave alan.</small></label>
+                  </div>
+                </section>
+              </div>
+              <aside className="book-settings-aside">
+                <div className="book-settings-preview"><span className="eyebrow">KİTAP ÖNİZLEMESİ</span><div className="book-settings-bookmark">✦</div><strong>{settings.title.trim() || 'Kitap başlığı'}</strong><p>{settings.subtitle.trim() || 'Alt başlık burada görünecek'}</p><div className="book-settings-preview-rule"></div><small>{settings.note.trim() || 'Kitap açıklaması henüz eklenmedi.'}</small></div>
+                <div className="book-settings-limit-summary"><span className="eyebrow">KELİME BÜTÇESİ</span><strong>{Number(settings.target_words)||0 ? (Number(settings.target_words)+Number(settings.extension_words||0)).toLocaleString('tr-TR') : 'Sınırsız'}</strong><p>{Number(settings.target_words)||0 ? 'Ek pay dahil izin verilen toplam üst sınır.' : 'Kitap genelinde kelime sınırı uygulanmaz.'}</p></div>
+              </aside>
+              <footer className="book-settings-footer"><div className="book-settings-save-state">{settingsDirty ? <><span className="book-settings-unsaved-dot"></span> Kaydedilmemiş değişiklikler</> : <><span className="book-settings-saved-mark">✓</span> Tüm değişiklikler kaydedildi</>}</div><div><button type="button" className="button light" onClick={() => {if(settingsDirty && !window.confirm('Kaydedilmemiş kitap ayarların var. Değişiklikleri atmadan kapatmak istiyor musun?')) return;setBookSettingsOpen(false);}}>Kapat</button><button className="button" disabled={settingsBusy || !settingsDirty}>{settingsBusy ? 'Kaydediliyor…' : 'Değişiklikleri kaydet'}</button></div></footer>
+            </form>
+          </section>
+        </div>}
         <section className="workspace-grid">
           <aside className="workspace-sidebar">
             <div className="sidebar-heading"><div><span className="eyebrow">KÜTÜPHANE</span><h2>Hikâyeler</h2></div><span className="story-count">{stories.length}</span></div>

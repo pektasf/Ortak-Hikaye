@@ -8,6 +8,10 @@ export function getHangmanResultTitle(room, leaderboard = []) {
 }
 
 export function getHangmanWinner(room, leaderboard = []) {
-  if (!room?.winner_id) return null;
+  if (!room?.winner_id || room.status !== 'finished' || Number(room.current_round || 0) === 0) return null;
   return leaderboard.find(player => player.user_id === room.winner_id) || null;
+}
+
+export function shouldDiscardRestoredHangmanRoom(room) {
+  return room?.status === 'finished';
 }

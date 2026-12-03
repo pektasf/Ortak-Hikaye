@@ -11,3 +11,7 @@ export function getHangmanWinner(room, leaderboard = []) {
   if (!room?.winner_id) return null;
   return leaderboard.find(player => player.user_id === room.winner_id) || null;
 }
+
+export function shouldDiscardRestoredHangmanRoom(room) {
+  return room?.status === 'finished';
+}

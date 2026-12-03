@@ -5,6 +5,7 @@ const APP_VIEWS = new Set([
   'discover',
   'profile',
   'feed',
+  'feedback',
   'admin',
   'word-game',
   'hangman-game',

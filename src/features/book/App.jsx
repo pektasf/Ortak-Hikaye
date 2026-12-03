@@ -27,6 +27,7 @@ import AppHeader from './AppHeader.jsx';
 import AdminPage from './AdminPage.jsx';
 import DiscoverPage from './DiscoverPage.jsx';
 import CommunityFeedPage from './CommunityFeedPage.jsx';
+import FeedbackHub from './FeedbackHub.jsx';
 import ProfilePage from './ProfilePage.jsx';
 import ReaderPage from './ReaderPage.jsx';
 import WordChainRoom from './WordChainRoom.jsx';
@@ -1969,7 +1970,7 @@ export default function App() {
           <div className="login-footnote"><span>◈</span> Şifresiz e-posta doğrulaması. Aynı e-posta ile tüm cihazlardan giriş yapabilirsin.</div>
         </section>
       </div> : <>
-        {view === 'admin' && role === 'owner' ? <AdminPage
+        {view === 'feedback' ? <FeedbackHub userId={userId} role={role} /> : view === 'admin' && role === 'owner' ? <AdminPage
           users={adminUsers}
           audit={adminAudit}
           loading={adminLoading}

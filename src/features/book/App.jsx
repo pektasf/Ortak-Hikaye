@@ -173,9 +173,6 @@ export default function App() {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [book, setBook] = useState(null);
-  const [settings, setSettings] = useState({ title: '', subtitle: '', note: '', target_words: 1000, extension_words: 1000 });
-  const [settingsDirty, setSettingsDirty] = useState(false);
-  const [settingsBusy, setSettingsBusy] = useState(false);
   const [stories, setStories] = useState([]);
   const [activeStoryId, setActiveStoryId] = useState(() => {
     try {
@@ -891,14 +888,6 @@ export default function App() {
       }).subscribe();
     return () => { alive = false; supabase.removeChannel(channel); };
   }, [activeStory?.id, activeStory?.writing_mode, stories.length]);
-
-  useEffect(() => {
-    if (!book || settingsDirty) return;
-    setSettings({
-      title: book.title || '', subtitle: book.subtitle || '', note: book.note || '',
-      target_words: book.target_words ?? 0, extension_words: book.extension_words ?? 0
-    });
-  }, [book?.id, book?.title, book?.subtitle, book?.note, book?.target_words, book?.extension_words, settingsDirty]);
 
   useEffect(() => {
     if (view !== 'reader' || !activeStoryId) return;
@@ -1835,30 +1824,6 @@ export default function App() {
       } else setNotice('Hikâye ayarları kaydedildi.');
     }
     setStorySettingsBusy(false);
-  }
-
-  async function saveBookSettings(event) {
-    event.preventDefault();
-    if (role !== 'owner' || !book?.id) return;
-    const targetWords = Number(settings.target_words);
-    const extensionWords = Number(settings.extension_words);
-    if (!Number.isInteger(targetWords) || targetWords < 0 || !Number.isInteger(extensionWords) || extensionWords < 0) {
-      setNotice('Kelime değerleri sıfır veya pozitif tam sayı olmalı.');
-      return;
-    }
-    setSettingsBusy(true);
-    const { data, error } = await supabase.from('books').update({
-      title: settings.title.trim() || 'Ortak Roman', subtitle: settings.subtitle.trim(),
-      note: settings.note.trim(), target_words: targetWords, extension_words: extensionWords,
-      updated_at: new Date().toISOString()
-    }).eq('id', book.id).select().single();
-    if (error) setNotice('Kitap ayarları kaydedilemedi: ' + error.message);
-    else {
-      setBook(data);
-      setSettingsDirty(false);
-      setNotice('Kitap ayarları kaydedildi.');
-    }
-    setSettingsBusy(false);
   }
 
   if (session && !authorized) {

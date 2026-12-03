@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase/client.js';
 import './hangman-room.css';
 import './live-games-hangman-editorial.css';
+import './hangman-flow-fix.css';
+import { getHangmanResultTitle } from './hangman-state.js';
 
 const ALPHABET = 'ABCÇDEFGĞHIİJKLMNOÖPRSŞTUÜVYZ'.split('');
 const HANGMAN_CATEGORIES = ['Karışık','Doğa','Eşyalar','Ev ve yaşam','Genel','Hayvanlar','Kültür','Mekânlar','Meslekler','Ulaşım','Yiyecekler','Bilim','Teknoloji','Spor','Tarih','Müzik'];
@@ -82,7 +84,7 @@ export default function HangmanRoom({ userId, onBack, initialInviteCode = '', on
   const solvedWords = wordHistory.filter(item => item.solved).length;
   const currentCorrect = roundGuesses.filter(item => item.is_correct).length;
   const currentWrong = roundGuesses.filter(item => !item.is_correct).length;
-  const champion = leaderboard[0];
+  const champion = room?.winner_id ? leaderboard.find(player => player.user_id === room.winner_id) || null : null;
 
   const refresh = useCallback(async (id = roomId) => {
     if (!id) return;
@@ -243,11 +245,26 @@ export default function HangmanRoom({ userId, onBack, initialInviteCode = '', on
     setNotice('Yeni oyununu kurabilir veya bir davet koduyla katılabilirsin.');
   };
 
-  const exitToLiveGames = () => {
-    setRoomId('');
+  const exitToLiveGames = ({ preserveRoom = false } = {}) => {
+    if (!preserveRoom) setRoomId('');
     setRoomState(null);
     setWordGuess('');
     onBack();
+  };
+
+  const leaveWaitingRoom = async () => {
+    if (!roomId || busy || room?.status !== 'waiting') return;
+    setBusy(true);
+    setNotice('');
+    try {
+      const { error } = await supabase.rpc('leave_hangman_room', { p_room_id: roomId });
+      if (error) throw error;
+      exitToLiveGames();
+    } catch (error) {
+      setNotice(error.message || 'Odadan ayrılamadın.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   const endGame = async () => {
@@ -264,9 +281,12 @@ export default function HangmanRoom({ userId, onBack, initialInviteCode = '', on
     setBusy(false);
   };
 
-  const exitGame = async () => {
-    if (room?.status === 'finished') return;
-    await endGame();
+  const exitGame = () => {
+    if (room?.status === 'waiting') {
+      leaveWaitingRoom();
+      return;
+    }
+    if (room?.status === 'running') exitToLiveGames({ preserveRoom: true });
   };
 
   if (!room) return <section className="word-room-page hangman-page">
@@ -306,7 +326,7 @@ export default function HangmanRoom({ userId, onBack, initialInviteCode = '', on
       <p>{room.title} <span>·</span> {players.length} oyuncu <span>·</span> {solvedWords} / {room.total_rounds} kelime bulundu</p>
     </header>
     <section className="word-room-card hangman-scoreboard-card">
-      <div className="hangman-scoreboard-title"><span className="eyebrow">SONUÇLAR</span><strong>{champion?.display_name ? '🏆 ' + champion.display_name + ' kazandı' : 'Skor tablosu'}</strong></div>
+      <div className="hangman-scoreboard-title"><span className="eyebrow">SONUÇLAR</span><strong>{getHangmanResultTitle(room, leaderboard)}</strong></div>
       {leaderboard.length > 0 && <div className="hangman-podium">{leaderboard.slice(0,3).map((player,index)=><div key={player.user_id} className={'hangman-podium-place place-'+(index+1)}><span>{index===0?'🥇':index===1?'🥈':'🥉'}</span><strong>{player.display_name}</strong><b>{player.score} puan</b><small>{player.solved_words} kelime buldu</small></div>)}</div>}
       <ol className="hangman-scoreboard-list">{leaderboard.map((player,index)=><li key={player.user_id} className={player.user_id===userId?'is-me':''}><span className="hangman-scoreboard-rank">{index+1}</span><div><strong>{player.display_name}{player.user_id===userId?' · Sen':''}</strong><small>{player.solved_words} kelime · {player.correct_letters} doğru harf · {player.wrong_letters} yanlış harf</small></div><b>{player.score}<small>puan</small></b></li>)}</ol>
       <div className="hangman-scoreboard-actions">
@@ -321,7 +341,12 @@ export default function HangmanRoom({ userId, onBack, initialInviteCode = '', on
       <span className="eyebrow">ADAM ASMACA · {room.status === 'waiting' ? 'BEKLEME ODASI' : 'CANLI OYUN'}</span>
       <h1>{room.title}</h1>
       <p>{players.length} / {room.max_players} oyuncu <span className="hangman-heading-separator">·</span> {room.current_round || 0} / {room.total_rounds} tur</p>
-      <button type="button" className="hangman-exit-button" disabled={busy} onClick={exitGame}>Oyundan çık</button>
+      {room.status === 'waiting'
+        ? <button type="button" className="hangman-exit-button" disabled={busy} onClick={exitGame}>Odadan ayrıl</button>
+        : <div className="hangman-header-actions">
+          {isModerator && <button type="button" className="hangman-end-button" disabled={busy} onClick={() => { if (window.confirm('Oyunu şimdi bitirmek istediğine emin misin? Diğer oyuncuların oyunu da sona erecek.')) endGame(); }}>Oyunu bitir</button>}
+          <button type="button" className="hangman-exit-button" disabled={busy} onClick={exitGame}>Oyun ekranından çık</button>
+        </div>}
     </div>
 
     <div className="hangman-game-progress">
@@ -341,7 +366,7 @@ export default function HangmanRoom({ userId, onBack, initialInviteCode = '', on
         {(room.status === 'running' || isFinished) && <div className="hangman-definition"><span>{isFinished ? 'KELİMENİN ANLAMI' : 'BU TURUN İPUCU · KELİMENİN ANLAMI'}</span><p>{roomState?.definition || 'Anlam bilgisi bulunamadı.'}</p></div>}
         {roundReveal && <div className="hangman-round-reveal" key={roundReveal.round_number}><div><span>{roundReveal.solved ? 'KELİME BULUNDU' : 'TURUN CEVABI'} · {roundReveal.round_number}. TUR</span><strong>{roundReveal.word}</strong><small>{roundReveal.category}</small></div><p>{roundReveal.definition}</p></div>}
 
-        {room.status === 'waiting' && <div className="hangman-waiting"><p>Oyun {room.total_rounds} kelime üzerinden oynanacak. Her turda farklı bir oyuncu ilk tahmine başlayacak.</p>{isModerator && <button className="button" disabled={busy || players.length < 2} onClick={startGame}>Oyunu başlat</button>}</div>}
+        {room.status === 'waiting' && <div className="hangman-waiting"><p>Oyun {room.total_rounds} kelime üzerinden oynanacak. Her turda farklı bir oyuncu ilk tahmine başlayacak.</p>{isModerator && <><small className="hangman-start-requirement">{players.length < 2 ? "Başlatmak için en az 2 oyuncu gerekli. Davet bağlantısını paylaşarak arkadaşlarını bekle." : "Oyuncular hazır. Oyunu başlatabilirsin."}</small><button className="button" disabled={busy || players.length < 2} onClick={startGame}>Oyunu başlat</button></>}</div>}
         {room.status === 'running' && !roundReveal && <>
           <div className="hangman-turn"><span>SIRA</span><strong>{activePlayer?.display_name || 'Oyuncu'}</strong>{isMyTurn && <em>Şimdi senin sıran</em>}<div className={'hangman-timer' + (secondsLeft <= 5 ? ' is-urgent' : '')}><strong>{secondsLeft}</strong><span>sn</span><div className="hangman-time-track"><i style={{width:(secondsLeft/20*100)+'%'}} /></div></div>{isMyTurn && <small>{room.consecutive_guesses ? 'Son tahmin hakkın' : 'Doğru harf +1 ek tahmin'}</small>}</div>
           <div className="hangman-alphabet" aria-label="Harf tahminleri">

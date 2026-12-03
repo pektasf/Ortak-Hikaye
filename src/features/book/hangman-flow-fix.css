@@ -4,3 +4,5 @@
 .hangman-end-button:disabled{opacity:.5;cursor:wait}
 .hangman-start-requirement{display:block;margin:0 0 10px;color:#746f66;line-height:1.55}
 @media(max-width:600px){.hangman-header-actions{grid-column:1/-1;grid-row:auto;justify-content:flex-start;margin-top:8px}}
+
+.hangman-no-winner{margin:18px 0;padding:14px 16px;border:1px solid #e8dfd2;border-radius:12px;background:#fbf8f1;color:#746f66;line-height:1.6}

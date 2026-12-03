@@ -3,5 +3,11 @@ export function getHangmanResultTitle(room, leaderboard = []) {
   const winner = room.winner_id
     ? leaderboard.find(player => player.user_id === room.winner_id)
     : null;
-  return winner?.display_name ? '🏆 ' + winner.display_name + ' kazandı' : 'Oyun sona erdi';
+  if (winner?.display_name) return '🏆 ' + winner.display_name + ' kazandı';
+  return 'Oyun erken bitirildi · Kazanan belirlenmedi';
+}
+
+export function getHangmanWinner(room, leaderboard = []) {
+  if (!room?.winner_id) return null;
+  return leaderboard.find(player => player.user_id === room.winner_id) || null;
 }

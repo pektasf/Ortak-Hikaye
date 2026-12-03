@@ -88,3 +88,11 @@ test('invalid saved views fall back to home', () => {
     view: 'home', storyId: '', chapterId: '', profileId: '',
   });
 });
+
+
+test('feedback hub is a valid direct-link route', () => {
+  assert.equal(buildNavigationHash('feedback'), '#/feedback');
+  assert.deepEqual(parseNavigationHash('#/feedback'), {
+    view: 'feedback', storyId: '', chapterId: '', profileId: '',
+  });
+});

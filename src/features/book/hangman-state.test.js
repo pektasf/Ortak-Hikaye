@@ -1,23 +1,34 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getHangmanResultTitle } from './hangman-state.js';
+import { getHangmanResultTitle, getHangmanWinner } from './hangman-state.js';
 
-test('does not declare a winner when a waiting room is closed before starting', () => {
-  assert.equal(getHangmanResultTitle({ current_round: 0, winner_id: null }, [
-    { user_id: 'one', display_name: 'Muzaffer İzdüşen', score: 0 },
-  ]), 'Oyun başlamadan sona erdi');
+test('waiting room closed before start has no winner', () => {
+  const room = { status: 'finished', current_round: 0, winner_id: null };
+  const leaderboard = [{ user_id: 'one', display_name: 'Player One', score: 0 }];
+  assert.equal(getHangmanResultTitle(room, leaderboard), 'Oyun başlamadan sona erdi');
+  assert.equal(getHangmanWinner(room, leaderboard), null);
 });
 
-test('uses the server-declared winner instead of the first leaderboard entry', () => {
+test('only the server-declared winner is shown as champion', () => {
+  const room = { status: 'finished', current_round: 3, winner_id: 'two' };
   const leaderboard = [
     { user_id: 'one', display_name: 'Player One', score: 10 },
     { user_id: 'two', display_name: 'Player Two', score: 8 },
   ];
-  assert.equal(getHangmanResultTitle({ current_round: 3, winner_id: 'two' }, leaderboard), '🏆 Player Two kazandı');
+  assert.equal(getHangmanResultTitle(room, leaderboard), '🏆 Player Two kazandı');
+  assert.equal(getHangmanWinner(room, leaderboard).user_id, 'two');
 });
 
-test('does not invent a winner when the server has not declared one', () => {
-  assert.equal(getHangmanResultTitle({ current_round: 2, winner_id: null }, [
-    { user_id: 'one', display_name: 'Player One', score: 0 },
-  ]), 'Oyun sona erdi');
+test('manually ended active game does not invent a winner from first place', () => {
+  const room = { status: 'finished', current_round: 1, winner_id: null };
+  const leaderboard = [{ user_id: 'one', display_name: 'Player One', score: 0 }];
+  assert.equal(getHangmanResultTitle(room, leaderboard), 'Oyun erken bitirildi · Kazanan belirlenmedi');
+  assert.equal(getHangmanWinner(room, leaderboard), null);
+});
+
+test('no declared winner remains no winner even when leaderboard has points', () => {
+  const room = { status: 'finished', current_round: 2, winner_id: null };
+  const leaderboard = [{ user_id: 'one', display_name: 'Player One', score: 12 }];
+  assert.equal(getHangmanResultTitle(room, leaderboard), 'Oyun erken bitirildi · Kazanan belirlenmedi');
+  assert.equal(getHangmanWinner(room, leaderboard), null);
 });

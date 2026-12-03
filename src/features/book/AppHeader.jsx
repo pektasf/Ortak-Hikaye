@@ -43,6 +43,7 @@ export default function AppHeader({
               <button type="button" className={'nav-link' + (view === 'reader' ? ' active' : '')} aria-current={view === 'reader' ? 'page' : undefined} onClick={() => setView('reader')}><span aria-hidden="true">◫</span> Kitaplığı oku</button>
               <button type="button" className={'nav-link' + (view === 'word-game' ? ' active' : '')} aria-current={view === 'word-game' ? 'page' : undefined} onClick={() => setView('word-game')}><span aria-hidden="true">↝</span> Canlı oyunlar</button>
               <button type="button" className={'nav-link' + (view === 'feed' ? ' active' : '')} aria-current={view === 'feed' ? 'page' : undefined} onClick={() => setView('feed')}><span aria-hidden="true">▤</span> Akış</button>
+              <button type="button" className={'nav-link' + (view === 'feedback' ? ' active' : '')} aria-current={view === 'feedback' ? 'page' : undefined} onClick={() => setView('feedback')}><span aria-hidden="true">✧</span> Fikirler</button>
               {role === 'owner' && <button type="button" className={'nav-link' + (view === 'admin' ? ' active' : '')} aria-current={view === 'admin' ? 'page' : undefined} onClick={() => setView('admin')}><span aria-hidden="true">⚙</span> Yönetim</button>}
               <button type="button" className={'nav-link' + (view === 'discover' ? ' active' : '')} aria-current={view === 'discover' ? 'page' : undefined} onClick={() => setView('discover')}><span aria-hidden="true">⌕</span> Yazarları keşfet</button>
             </div>

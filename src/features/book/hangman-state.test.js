@@ -39,3 +39,10 @@ test('a finished room is discarded when restoring a saved room on re-entry', () 
   assert.equal(shouldDiscardRestoredHangmanRoom({ status: 'running', current_round: 1, winner_id: null }), false);
   assert.equal(shouldDiscardRestoredHangmanRoom(null), false);
 });
+
+test('a waiting room never displays a winner even if stale winner_id exists', () => {
+  const room = { status: 'finished', current_round: 0, winner_id: 'one' };
+  const leaderboard = [{ user_id: 'one', display_name: 'Player One', score: 0 }];
+  assert.equal(getHangmanResultTitle(room, leaderboard), 'Oyun başlamadan sona erdi');
+  assert.equal(getHangmanWinner(room, leaderboard), null);
+});

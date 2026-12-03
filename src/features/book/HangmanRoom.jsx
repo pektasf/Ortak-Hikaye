@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase/client.js';
 import './hangman-room.css';
 import './live-games-hangman-editorial.css';
+import './hangman-flow-fix.css';
 import { getHangmanResultTitle } from './hangman-state.js';
 
 const ALPHABET = 'ABCÇDEFGĞHIİJKLMNOÖPRSŞTUÜVYZ'.split('');

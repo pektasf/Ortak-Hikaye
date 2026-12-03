@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getHangmanResultTitle, getHangmanWinner } from './hangman-state.js';
+import { getHangmanResultTitle, getHangmanWinner, shouldDiscardRestoredHangmanRoom } from './hangman-state.js';
 
 test('waiting room closed before start has no winner', () => {
   const room = { status: 'finished', current_round: 0, winner_id: null };
@@ -31,4 +31,11 @@ test('no declared winner remains no winner even when leaderboard has points', ()
   const leaderboard = [{ user_id: 'one', display_name: 'Player One', score: 12 }];
   assert.equal(getHangmanResultTitle(room, leaderboard), 'Oyun erken bitirildi · Kazanan belirlenmedi');
   assert.equal(getHangmanWinner(room, leaderboard), null);
+});
+
+test('a finished room is discarded when restoring a saved room on re-entry', () => {
+  assert.equal(shouldDiscardRestoredHangmanRoom({ status: 'finished', current_round: 0, winner_id: null }), true);
+  assert.equal(shouldDiscardRestoredHangmanRoom({ status: 'waiting', current_round: 0, winner_id: null }), false);
+  assert.equal(shouldDiscardRestoredHangmanRoom({ status: 'running', current_round: 1, winner_id: null }), false);
+  assert.equal(shouldDiscardRestoredHangmanRoom(null), false);
 });
